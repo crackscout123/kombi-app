@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Cashflow{% endblock %}
+{% block content %}
+<h1>{{ 'Eintrag bearbeiten' if edit else 'Neuer Cashflow-Eintrag' }}</h1>
+<form method="post" class="card form narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Art
+    <select name="direction">{% for k, v in DIRS.items() %}<option value="{{ k }}" {{ 'selected' if f.get('direction') == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Betrag in EUR<input name="amount" inputmode="decimal" required placeholder="0,00" value="{{ f.get('amount', '') }}"></label>
+  <label>Menge<input name="pieces" inputmode="decimal" required placeholder="0,00" value="{{ f.get('pieces', '') }}"></label>
+  <label>Datum<input type="date" name="occurred_on" required value="{{ f.get('occurred_on', '') }}"></label>
+  <label>Kontakt
+      <select name="contact_id" required>
+        <option value="">– wählen –</option>
+        {% for c in contacts %}<option value="{{ c.id }}" {{ 'selected' if f.get('contact_id')|string == c.id|string }}>{{ c.display }}</option>{% endfor %}
+      </select></label>
+  <div class="row"><button class="btn">Speichern</button><a class="btn ghost" href="{{ url_for('v2.cashflow') }}">Abbrechen</a></div>
+</form>
+{% endblock %}

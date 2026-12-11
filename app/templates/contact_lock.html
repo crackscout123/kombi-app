@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Kombi-Sperre{% endblock %}
+{% block content %}
+<h1>Kombi-Sperre: {{ c.display }}</h1>
+<form method="post" class="card form narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="check"><input type="radio" name="mode" value="none" {{ 'checked' if f.get('mode') == 'none' }}> Keine Sperre</label>
+  <label class="check"><input type="radio" name="mode" value="until" {{ 'checked' if f.get('mode') == 'until' }}> Zeitlich gesperrt bis (inklusive)</label>
+  <label>Datum<input type="date" name="until" value="{{ f.get('until', '') }}"></label>
+  <label class="check"><input type="radio" name="mode" value="permanent" {{ 'checked' if f.get('mode') == 'permanent' }}> Dauerhaft gesperrt</label>
+  <p class="muted">Solange die Sperre aktiv ist, können für diese Person keine neuen Einträge angelegt werden.</p>
+  <div class="row"><button class="btn">Speichern</button><a class="btn ghost" href="{{ url_for('main.contacts') }}">Abbrechen</a></div>
+</form>
+{% endblock %}

@@ -3,6 +3,7 @@
 <h1>{{ 'Eintrag bearbeiten' if edit else 'Neue Leihe' }}</h1>
 <form method="post" id="entry-form" class="card form" data-preview="{{ url_for('main.entry_preview') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="confirm_max" value="{{ confirm_stage|default(0) }}">
   <div class="grid2">
     <label>Richtung
       <select name="direction">

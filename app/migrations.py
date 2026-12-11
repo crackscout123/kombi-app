@@ -5,7 +5,7 @@ Neue Schemaänderungen: neue Funktion `m000X_...` schreiben und unten in MIGRATI
 """
 import logging
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from .db import Base
 from . import models  # noqa: F401  (registriert Tabellen)
@@ -18,7 +18,31 @@ def m0001_baseline(conn):
     Base.metadata.create_all(conn)
 
 
-MIGRATIONS = [("0001_baseline", m0001_baseline)]
+def m0002_v2(conn):
+    """v2: Cashflow (neue Tabelle) und Kombi-Sperre pro Kontakt (neue Spalten)."""
+    Base.metadata.create_all(conn)  # legt nur fehlende Tabellen an
+    cols = {c["name"] for c in inspect(conn).get_columns("contacts")}
+    false = "FALSE" if conn.dialect.name == "postgresql" else "0"
+    if "lock_until" not in cols:
+        conn.execute(text("ALTER TABLE contacts ADD COLUMN lock_until DATE"))
+    if "lock_permanent" not in cols:
+        conn.execute(text(f"ALTER TABLE contacts ADD COLUMN lock_permanent BOOLEAN NOT NULL DEFAULT {false}"))
+
+
+def m0003_cashflow_personal(conn):
+    """Persönlicher Cashflow (Einnahme/Ausgabe, ohne Kontakt); Inventar entfällt."""
+    tables = set(inspect(conn).get_table_names())
+    if "inventory_items" in tables:
+        conn.execute(text("DROP TABLE inventory_items"))
+    if "cash_entries" in tables:
+        cols = {c["name"] for c in inspect(conn).get_columns("cash_entries")}
+        if "direction" not in cols:
+            conn.execute(text("DROP TABLE cash_entries"))
+    Base.metadata.create_all(conn)
+
+
+MIGRATIONS = [("0001_baseline", m0001_baseline), ("0002_v2", m0002_v2),
+              ("0003_cashflow_personal", m0003_cashflow_personal)]
 
 
 def run(engine):

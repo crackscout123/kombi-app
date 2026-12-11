@@ -41,6 +41,8 @@ class Contact(Base):
     first_name: Mapped[str] = mapped_column(String(80))
     nickname: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     relation: Mapped[str] = mapped_column(String(20), default="other")  # friend|family|work|other
+    lock_until: Mapped[Optional[date]] = mapped_column(Date, nullable=True)  # v2: zeitliche Kombi-Sperre (inkl. Datum)
+    lock_permanent: Mapped[bool] = mapped_column(Boolean, default=False)  # v2: permanente Kombi-Sperre
     entries: Mapped[List["Entry"]] = relationship(back_populates="contact")
 
     @property
@@ -97,6 +99,18 @@ class Payment(Base):
     order_mode: Mapped[str] = mapped_column(String(20), default="surcharge_first")
     paid_on: Mapped[date] = mapped_column(Date)
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+
+class CashEntry(Base):
+    """v2 Cashflow: persönliche Einnahme oder Ausgabe (ohne Kontaktbindung)."""
+    __tablename__ = "cash_entries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    direction: Mapped[str] = mapped_column(String(3))  # in (Einnahme) | out (Ausgabe)
+    amount_cents: Mapped[int] = mapped_column(BIG)
+    occurred_on: Mapped[date] = mapped_column(Date, index=True)
+    note: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)  # optional: wo / wie
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Setting(Base):
