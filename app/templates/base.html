@@ -4,9 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{% endblock %} – {{ app_name }}</title>
-<link rel="stylesheet" href="{{ url_for('theme') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='v2.css') }}">
+<link rel="stylesheet" href="{{ url_for('theme') }}">
+<link rel="icon" type="image/x-icon" href="../static/images/favicons/favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="../static/images/favicons/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../static/images/favicons/favicon-32x32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../static/images/favicons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../static/images/favicons/android-chrome-192x192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="../static/images/favicons/android-chrome-512x512.png"> 
 </head>
 <body>
 <header class="top">
