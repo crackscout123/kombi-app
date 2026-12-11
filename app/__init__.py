@@ -103,6 +103,10 @@ def create_app(config=None):
         if (g.user and g.user.must_change_password and request.endpoint not in SAFE_ENDPOINTS):
             return redirect(url_for("main.settings"))
 
+    # v2 erst nach load_user registrieren: dessen before_request-Regeln müssen nach Login/CSRF laufen
+    from .v2 import bp as v2_bp
+    app.register_blueprint(v2_bp)
+
     @app.after_request
     def headers(resp):
         resp.headers["X-Content-Type-Options"] = "nosniff"
@@ -122,7 +126,8 @@ def create_app(config=None):
 
     @app.context_processor
     def inject():
-        return {"app_name": S.get("app_name"), "csrf_token": csrf_token, "me": g.get("user")}
+        from .v2 import max_kombi
+        return {"app_name": S.get("app_name"), "csrf_token": csrf_token, "me": g.get("user"), "max_kombi": max_kombi}
 
     app.add_template_filter(util.fmt_eur, "eur")
     app.add_template_filter(util.fmt_date, "ddate")

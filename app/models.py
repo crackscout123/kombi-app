@@ -101,33 +101,16 @@ class Payment(Base):
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
 
-class InventoryItem(Base):
-    """v2 Inventar: ein Einkauf (Typ, Datum, Menge in g, Gesamtpreis, Name)."""
-    __tablename__ = "inventory_items"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(String(8))  # green | brown | white
-    name: Mapped[str] = mapped_column(String(120))
-    purchased_on: Mapped[date] = mapped_column(Date, index=True)
-    grams: Mapped[int] = mapped_column(Integer)
-    total_cents: Mapped[int] = mapped_column(BIG)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-
-
 class CashEntry(Base):
-    """v2 Cashflow: ein Geldeingang von einem Kontakt."""
+    """v2 Cashflow: persönliche Einnahme oder Ausgabe (ohne Kontaktbindung)."""
     __tablename__ = "cash_entries"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    contact_id: Mapped[int] = mapped_column(ForeignKey("contacts.id"), index=True)
-    occurred_on: Mapped[date] = mapped_column(Date, index=True)
-    occurred_time: Mapped[Optional[str]] = mapped_column(String(5), nullable=True)  # HH:MM (optional)
-    kind: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)  # green | brown | white (optional)
-    grams: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # optional
+    direction: Mapped[str] = mapped_column(String(3))  # in (Einnahme) | out (Ausgabe)
     amount_cents: Mapped[int] = mapped_column(BIG)
+    occurred_on: Mapped[date] = mapped_column(Date, index=True)
+    note: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)  # optional: wo / wie
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-
-    contact: Mapped[Contact] = relationship()
 
 
 class Setting(Base):

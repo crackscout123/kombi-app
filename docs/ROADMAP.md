@@ -1,32 +1,25 @@
 # Kombi-App v2 – Roadmap
 
 ## 1. Inventar / Bestandssystem
-- [ ] Formular / Dateninput: Typ (Grün / Braun / Weiß), Einkaufsdatum, Menge (g), Gesamtpreis (€), Name
-- [ ] DB-Modell + Migration für Inventar
-- [ ] CRUD-Endpunkte + UI
-- [ ] Statistiken: monatliche & wöchentliche Ausgaben (€ total, Ø €/kg, Vergleich mit vorherigem Zyklus)
+Entfällt (nicht Teil von v2).
 
-## 2. Cashflow-System
-- [ ] Tägliche Cash-Eingänge tracken
-- [ ] Formular / Dateninput: Kontakt, Datum (Uhrzeit?), Typ (Grün / Braun / Weiß) / Menge (?), Betrag
-- [ ] Statistiken: täglicher / wöchentlicher / monatlicher Cashflow (total / p.P.)
-- [ ] Top 1–10 (t / w / m)
+## 2. Cashflow-System (persönlich)
+- [x] Einnahme oder Ausgabe wählen (z. B. Einkäufe, eBay-Verkäufe)
+- [x] Betrag, Datum, optionales Feld „Wo / Wie“
+- [x] Keine Kontaktbindung, keine Typ-/Mengenfelder
+- [x] Statistiken: täglich / wöchentlich / monatlich (Einnahmen, Ausgaben, Saldo, Vorperiode)
+- [x] Top 1–10 (Einträge und „Wo / Wie“), je Zeitraum
 
 ## 3. Weiteres
 ### Analyse & Tracking
-- [ ] Umsatz / Gewinn / Ausgaben analysieren & tracken
-- [ ] Prognosen, Durchschnitte, Auffälligkeiten etc.
+- [x] Einnahmen / Ausgaben / Gewinn analysieren & tracken
+- [x] Prognose, Ø pro Tag (30 Tage), Auffälligkeiten (> 2× Ø der letzten 90 Tage)
 
 ### Max-Kombi-Einstellung
-- [ ] Admin: Einstellungen -> Max-Kombi (z. B. 150)
-- [ ] Wenn jemand nah dran ist: Name markiert (gelb)
-- [ ] Beim Eintragen: Warnmeldung
-- [ ] Wenn exceeded: Username rot + Meldung (rot) bei neuem Kombi-Eintrag; Speichern muss doppelt bestätigt werden
+- [x] Admin: Konfiguration -> Max-Kombi in g (0 = kein Limit)
+- [x] Nah dran (ab 80 %): Name gelb + Warnung beim Eintragen
+- [x] Überschritten: Name rot + Meldung; Speichern muss zweimal bestätigt werden
 
 ### Personenbezogene Kombi-Sperre
-- [ ] Zeitliche & permanente Sperre pro Person
-- [ ] Wenn aktiv: System blockiert neue Einträge für diese Person
-
-## Offene Fragen
-- Cashflow: Uhrzeit zusätzlich zum Datum erfassen?
-- Cashflow: Typ / Menge pro Eintrag nötig?
+- [x] Zeitliche (inkl. Datum) und permanente Sperre pro Kontakt
+- [x] Aktive Sperre blockiert neue Einträge für diese Person
