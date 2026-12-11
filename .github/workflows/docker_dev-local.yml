@@ -23,7 +23,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=dev-local,enable={{is_default_branch}}
+            type=raw,value=dev-local,enable=${{ github.ref == 'refs/heads/dev-local' }}
+            type=raw,value=stable,enable={{is_default_branch}}
             type=ref,event=tag
             type=sha
       - uses: docker/build-push-action@v6
