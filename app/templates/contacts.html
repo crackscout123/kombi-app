@@ -4,21 +4,18 @@
 {% if items %}
 <div class="tablewrap"><table><thead><tr><th>Name</th><th>Beziehung</th><th class="num">Gesamtsaldo</th><th></th></tr></thead><tbody>
 {% for c, bal in items %}
-<<<<<<< Updated upstream
-<tr><td><a href="{{ url_for('main.dashboard', kontakt=c.id) }}">{{ c.display }}</a></td><td>{{ RELATIONS[c.relation] }}</td>
-=======
 {% set st, gr, lim = kombi_state(c) %}
 <tr><td><a class="kb-{{ st }}" href="{{ url_for('main.dashboard', kontakt=c.id) }}">{{ c.display }}</a>
-{% if lim %}<br><small class="muted">{{ bal|eur }} / {{ lim }}€ Kombi offen</small>{% endif %}
+{% if lim %}<br><small class="muted">{{ gr }}g / {{ lim }}g Kombi offen</small>{% endif %}
 {% if lock_info(c) %}<br><small class="muted">🔒 {{ lock_info(c) }}</small>{% endif %}</td><td>{{ RELATIONS[c.relation] }}</td>
->>>>>>> Stashed changes
 <td class="num"><strong class="{{ 'pos' if bal > 0 else ('neg' if bal < 0 else '') }}">{{ bal|eur }}</strong>
 <br><small class="muted">{{ 'schuldet dir' if bal > 0 else ('du schuldest' if bal < 0 else 'ausgeglichen') }}</small></td>
 <td class="row"><a class="btn small ghost" href="{{ url_for('main.entry_new', kontakt=c.id) }}">Neue Leihe</a>
+<a class="btn small ghost" href="{{ url_for('v2.contact_lock', cid=c.id) }}">Sperre</a>
 <a class="btn small ghost" href="{{ url_for('main.contact_edit', cid=c.id) }}">Bearbeiten</a>
 <form method="post" action="{{ url_for('main.contact_delete', cid=c.id) }}" class="inline" data-confirm="Kontakt löschen?">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small danger">Löschen</button></form></td></tr>
 {% endfor %}</tbody></table></div>
-<p class="muted">Gesamtsaldo = Forderungen minus Verbindlichkeiten; Einträge mit Ausschluss-Flag zählen nicht mit.</p>
+<p class="muted">Gesamtsaldo = Forderungen minus Verbindlichkeiten; Einträge mit Ausschluss-Flag zählen nicht mit. Gelb = nah am Max-Kombi-Limit, rot = Limit überschritten.</p>
 {% else %}<div class="empty">Noch keine Kontakte. Lege deinen ersten Kontakt an.</div>{% endif %}
 {% endblock %}

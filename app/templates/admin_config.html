@@ -8,4 +8,10 @@
   <label class="check"><input type="checkbox" name="registration" value="1" {{ 'checked' if c.reg }}> Öffentliche Registrierung erlauben (Standard: aus)</label>
   <button class="btn">Speichern</button>
 </form>
+<form method="post" action="{{ url_for('v2.max_kombi_save') }}" class="card form narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Max-Kombi pro Kontakt in g (0 = kein Limit)<input name="max_kombi" inputmode="numeric" value="{{ max_kombi() }}"></label>
+  <p class="muted">Ab 80 % des Limits wird der Name gelb markiert und beim Eintragen gewarnt. Bei Überschreitung wird er rot und das Speichern muss zweimal bestätigt werden.</p>
+  <button class="btn">Max-Kombi speichern</button>
+</form>
 {% endblock %}

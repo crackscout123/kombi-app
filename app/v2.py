@@ -27,8 +27,8 @@ def max_kombi():
 def open_grams(c):
     total = 0
     for e in c.entries:
-        if e.direction == "give" and e.category == "money":
-            back = sum(p.units for p in e.payments if p.kind == "money")
+        if e.direction == "give" and e.category == "item":
+            back = sum(p.units for p in e.payments if p.kind == "return")
             total += max(0, (e.quantity or 0) - back)
     return total
 
@@ -76,9 +76,9 @@ def enforce_entry_rules():
         flash(f"Neue Einträge für {c.display} sind blockiert ({lk}).", "error")
         return again(400)
     limit = max_kombi()
-    if limit and request.form.get("direction") == "give" and request.form.get("category") == "money":
+    if limit and request.form.get("direction") == "give" and request.form.get("category") == "item":
         try:
-            qty = int((request.form.get("principal_total") or "").strip())
+            qty = int((request.form.get("quantity") or "").strip())
         except ValueError:
             return None
         if qty < 1:
@@ -87,11 +87,11 @@ def enforce_entry_rules():
         if total > limit:
             stage = request.form.get("confirm_max", type=int, default=0)
             if stage < 2:
-                flash(f"Max-Kombi überschritten: {c.display} hätte {total}€ offen (Limit {limit}€). "
+                flash(f"Max-Kombi überschritten: {c.display} hätte {total}g offen (Limit {limit}g). "
                       f"Zum Fortfahren erneut speichern (Bestätigung {stage + 1}/2).", "error")
                 return again(200, stage + 1)
         elif total >= limit * NEAR:
-            flash(f"Achtung: {c.display} liegt mit {total}€ nah am Max-Kombi-Limit ({limit}€).", "warn")
+            flash(f"Achtung: {c.display} liegt mit {total}g nah am Max-Kombi-Limit ({limit}g).", "warn")
     return None
 
 
@@ -131,186 +131,4 @@ def contact_lock(cid):
         Session.commit()
         flash("Sperre gespeichert.", "ok")
         return redirect(url_for("main.contacts"))
-    mode = "permanent" if c.lock_permanent else ("until" if c.lock_until else "none")
-    return render_template("contact_lock.html", c=c,
-                           f={"mode": mode, "until": c.lock_until.isoformat() if c.lock_until else ""})
-
-
-@bp.post("/admin/max-kombi")
-@admin_required
-def max_kombi_save():
-    try:
-        v = parse_int((request.form.get("max_kombi") or "0").strip(), 0, 100000, "Max-Kombi")
-    except ValueError as exc:
-        flash(str(exc), "error")
-        return redirect(url_for("admin.config"))
-    S.set_("max_kombi_g", str(v))
-    Session.commit()
-    flash("Max-Kombi gespeichert." if v else "Max-Kombi deaktiviert (0 = kein Limit).", "ok")
-    return redirect(url_for("admin.config"))
-
-
-# ---------------------------------------------------------------- Cashflow
-def _own_cash(eid):
-    e = Session.get(CashEntry, eid)
-    if not e or e.user_id != g.user.id:
-        abort(404)
-    return e
-
-
-def parse_cash_form(form):
-    errors, d = [], {}
-    d["direction"] = form.get("direction")
-    if d["direction"] not in DIRS:
-        errors.append("Bitte Einnahme oder Ausgabe wählen.")
-    try:
-        d["amount_cents"] = parse_eur(form.get("amount"))
-        if d["amount_cents"] <= 0:
-            errors.append("Der Betrag muss größer als 0 sein.")
-    except ValueError as exc:
-        errors.append(str(exc))
-    try:
-        d["occurred_on"] = parse_date(form.get("occurred_on"))
-    except ValueError as exc:
-        errors.append(str(exc))
-    d["note"] = (form.get("note") or "").strip()[:200] or None
-    raw = (form.get("pieces") or "").strip().lower().rstrip("g").strip().replace(",", ".")
-    d["pieces"] = None
-    if raw:
-        try:
-            d["pieces"] = int(round(float(raw)))
-            if d["pieces"] < 0:
-                raise ValueError
-        except ValueError:
-            errors.append("Ungültige Menge.")
-    cid = form.get("contact_id", type=int)
-    d["contact_id"] = None
-    if cid:
-        c = Session.get(Contact, cid)
-        if not c or c.user_id != g.user.id:
-            errors.append("Ungültiger Kontakt.")
-        else:
-            d["contact_id"] = cid
-    return d, errors
-
-
-def _range(z, today):
-    if z == "tag":
-        y = today - timedelta(days=1)
-        return today, today, y, y
-    if z == "woche":
-        s = today - timedelta(days=today.weekday())
-        e = s + timedelta(days=6)
-        return s, e, s - timedelta(days=7), e - timedelta(days=7)
-    s = today.replace(day=1)
-    e = s.replace(day=calendar.monthrange(s.year, s.month)[1])
-    pe = s - timedelta(days=1)
-    return s, e, pe.replace(day=1), pe
-
-
-def _fetch(uid, a, b):
-    return Session.scalars(select(CashEntry).where(
-        CashEntry.user_id == uid, CashEntry.occurred_on >= a, CashEntry.occurred_on <= b)
-        .order_by(CashEntry.occurred_on.desc(), CashEntry.id.desc())).all()
-
-
-def _sums(rows):
-    i = sum(r.amount_cents for r in rows if r.direction == "in")
-    o = sum(r.amount_cents for r in rows if r.direction == "out")
-    return {"in": i, "out": o, "net": i - o}
-
-
-def cashflow_stats(uid, z, top):
-    today = today_berlin()
-    s, e, ps, pe = _range(z, today)
-    rows = _fetch(uid, s, e)
-    cur, prev = _sums(rows), _sums(_fetch(uid, ps, pe))
-    elapsed, total = (min(today, e) - s).days + 1, (e - s).days + 1
-    forecast = None
-    if total > 1 and 0 < elapsed < total:
-        forecast = {k: round(cur[k] / elapsed * total) for k in ("in", "out")}
-        forecast["net"] = forecast["in"] - forecast["out"]
-    hist = _fetch(uid, today - timedelta(days=89), today)
-    last30 = [r for r in hist if r.occurred_on > today - timedelta(days=30)]
-    avg = {k: round(v / 30) for k, v in _sums(last30).items()}
-    mean = {}
-    for d in DIRS:
-        v = [r.amount_cents for r in hist if r.direction == d]
-        mean[d] = sum(v) / len(v) if len(v) >= 5 else None
-    anomalies = [r for r in rows if mean[r.direction] and r.amount_cents > 2 * mean[r.direction]]
-    tops, sources = {}, {}
-    for d in DIRS:
-        tops[d] = sorted([r for r in rows if r.direction == d], key=lambda r: -r.amount_cents)[:top]
-        agg = {}
-        for r in rows:
-            if r.direction != d:
-                continue
-            label = r.note or "(ohne Angabe)"
-            a = agg.setdefault(label.lower(), [label, 0, 0])
-            a[1] += r.amount_cents
-            a[2] += 1
-        sources[d] = sorted(agg.values(), key=lambda a: -a[1])[:top]
-    return dict(s=s, e=e, rows=rows, cur=cur, prev=prev, forecast=forecast, avg=avg,
-                anomalies=anomalies, tops=tops, sources=sources)
-
-
-@bp.get("/cashflow")
-@login_required
-def cashflow():
-    z = request.args.get("zeitraum")
-    z = z if z in ZEIT else "monat"
-    try:
-        top = min(10, max(1, int(request.args.get("top", "5"))))
-    except ValueError:
-        top = 5
-    return render_template("cashflow.html", z=z, top=top, ZEIT=ZEIT, DIRS=DIRS, **cashflow_stats(g.user.id, z, top))
-
-
-@bp.route("/cashflow/new", methods=["GET", "POST"])
-@login_required
-def cash_new():
-    if request.method == "POST":
-        d, errors = parse_cash_form(request.form)
-        if errors:
-            for m in errors:
-                flash(m, "error")
-            return render_template("cashflow_form.html", f=request.form, edit=False, DIRS=DIRS,
-                                   contacts=_contacts()), 400
-        Session.add(CashEntry(user_id=g.user.id, **d))
-        Session.commit()
-        flash("Eintrag gespeichert.", "ok")
-        return redirect(url_for("v2.cashflow"))
-    f = {"direction": request.args.get("typ", "out"), "occurred_on": today_berlin().isoformat()}
-    return render_template("cashflow_form.html", f=f, edit=False, DIRS=DIRS, contacts=_contacts())
-
-
-@bp.route("/cashflow/<int:eid>/edit", methods=["GET", "POST"])
-@login_required
-def cash_edit(eid):
-    e = _own_cash(eid)
-    if request.method == "POST":
-        d, errors = parse_cash_form(request.form)
-        if errors:
-            for m in errors:
-                flash(m, "error")
-            return render_template("cashflow_form.html", f=request.form, edit=True, DIRS=DIRS,
-                                   contacts=_contacts()), 400
-        for k, v in d.items():
-            setattr(e, k, v)
-        Session.commit()
-        flash("Eintrag gespeichert.", "ok")
-        return redirect(url_for("v2.cashflow"))
-    cents = e.amount_cents
-    f = {"direction": e.direction, "occurred_on": e.occurred_on.isoformat(),
-         "amount": f"{cents // 100},{cents % 100:02d}", "note": e.note or "",
-         "contact_id": e.contact_id or "", "pieces": e.pieces if e.pieces is not None else ""}
-    return render_template("cashflow_form.html", f=f, edit=True, DIRS=DIRS, contacts=_contacts())
-
-
-@bp.post("/cashflow/<int:eid>/delete")
-@login_required
-def cash_delete(eid):
-    Session.delete(_own_cash(eid))
-    Session.commit()
-    flash("Eintrag gelöscht.", "ok")
-    return redirect(url_for("v2.cashflow"))
+    mode = "permanent" if c.lock_permanent else ("until" if

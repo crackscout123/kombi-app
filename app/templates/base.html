@@ -20,6 +20,7 @@
   <nav>
     <a href="{{ url_for('main.dashboard') }}">Dashboard</a>
     <a href="{{ url_for('main.entry_new') }}">Neue Leihe</a>
+    <a href="{{ url_for('v2.cashflow') }}">Cashflow</a>
     <a href="{{ url_for('main.contacts') }}">Kontakte</a>
     <a href="{{ url_for('main.settings') }}">Einstellungen</a>
     {% if me.is_admin %}<a href="{{ url_for('admin.index') }}">Admin</a>{% endif %}
