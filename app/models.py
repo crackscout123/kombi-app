@@ -102,15 +102,19 @@ class Payment(Base):
 
 
 class CashEntry(Base):
-    """v2 Cashflow: persönliche Einnahme oder Ausgabe (ohne Kontaktbindung)."""
+    """v2 Cashflow: persönliche Einnahme oder Ausgabe, optional mit Kontakt."""
     __tablename__ = "cash_entries"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    contact_id: Mapped[Optional[int]] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True, index=True)
     direction: Mapped[str] = mapped_column(String(3))  # in (Einnahme) | out (Ausgabe)
     amount_cents: Mapped[int] = mapped_column(BIG)
+    pieces: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     occurred_on: Mapped[date] = mapped_column(Date, index=True)
     note: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)  # optional: wo / wie
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    contact: Mapped[Optional[Contact]] = relationship()
 
 
 class Setting(Base):

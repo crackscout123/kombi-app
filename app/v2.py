@@ -174,6 +174,23 @@ def parse_cash_form(form):
     except ValueError as exc:
         errors.append(str(exc))
     d["note"] = (form.get("note") or "").strip()[:200] or None
+    raw = (form.get("pieces") or "").strip().lower().rstrip("g").strip().replace(",", ".")
+    d["pieces"] = None
+    if raw:
+        try:
+            d["pieces"] = int(round(float(raw)))
+            if d["pieces"] < 0:
+                raise ValueError
+        except ValueError:
+            errors.append("Ungültige Menge.")
+    cid = form.get("contact_id", type=int)
+    d["contact_id"] = None
+    if cid:
+        c = Session.get(Contact, cid)
+        if not c or c.user_id != g.user.id:
+            errors.append("Ungültiger Kontakt.")
+        else:
+            d["contact_id"] = cid
     return d, errors
 
 
@@ -257,13 +274,14 @@ def cash_new():
         if errors:
             for m in errors:
                 flash(m, "error")
-            return render_template("cashflow_form.html", f=request.form, edit=False, DIRS=DIRS), 400
+            return render_template("cashflow_form.html", f=request.form, edit=False, DIRS=DIRS,
+                                   contacts=_contacts()), 400
         Session.add(CashEntry(user_id=g.user.id, **d))
         Session.commit()
         flash("Eintrag gespeichert.", "ok")
         return redirect(url_for("v2.cashflow"))
     f = {"direction": request.args.get("typ", "out"), "occurred_on": today_berlin().isoformat()}
-    return render_template("cashflow_form.html", f=f, edit=False, DIRS=DIRS)
+    return render_template("cashflow_form.html", f=f, edit=False, DIRS=DIRS, contacts=_contacts())
 
 
 @bp.route("/cashflow/<int:eid>/edit", methods=["GET", "POST"])
@@ -275,7 +293,8 @@ def cash_edit(eid):
         if errors:
             for m in errors:
                 flash(m, "error")
-            return render_template("cashflow_form.html", f=request.form, edit=True, DIRS=DIRS), 400
+            return render_template("cashflow_form.html", f=request.form, edit=True, DIRS=DIRS,
+                                   contacts=_contacts()), 400
         for k, v in d.items():
             setattr(e, k, v)
         Session.commit()
@@ -283,8 +302,9 @@ def cash_edit(eid):
         return redirect(url_for("v2.cashflow"))
     cents = e.amount_cents
     f = {"direction": e.direction, "occurred_on": e.occurred_on.isoformat(),
-         "amount": f"{cents // 100},{cents % 100:02d}", "note": e.note or ""}
-    return render_template("cashflow_form.html", f=f, edit=True, DIRS=DIRS)
+         "amount": f"{cents // 100},{cents % 100:02d}", "note": e.note or "",
+         "contact_id": e.contact_id or "", "pieces": e.pieces if e.pieces is not None else ""}
+    return render_template("cashflow_form.html", f=f, edit=True, DIRS=DIRS, contacts=_contacts())
 
 
 @bp.post("/cashflow/<int:eid>/delete")
