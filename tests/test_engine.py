@@ -1,9 +1,10 @@
 from datetime import date, timedelta
+from decimal import Decimal
 
 import pytest
 
 from app import engine as E
-from app.util import fmt_eur, parse_eur
+from app.util import fmt_eur, fmt_quantity, parse_eur, parse_quantity
 
 TODAY = date(2026, 10, 26)
 
@@ -103,6 +104,16 @@ def test_uneven_item_value_last_unit_exact():
     assert run(e, pays).saldo == 0
 
 
+def test_fractional_item_returns():
+    e = mk(1, principal=3000, rate=0, quantity=Decimal("1.5"))
+    first = run(e, [E.PaymentInput("return", TODAY, units=Decimal("0.5"))])
+    assert (first.returned_units, first.open_principal) == (Decimal("0.5"), 2000)
+    complete = run(e, [E.PaymentInput("return", TODAY, units=Decimal("0.5")),
+                       E.PaymentInput("return", TODAY, units=Decimal("1.0"))])
+    assert complete.returned_units == Decimal("1.5")
+    assert complete.saldo == 0
+
+
 def test_surcharge_independent_of_partial_payments():
     a = run(mk(15)).surcharge_total
     b = run(mk(15), [E.PaymentInput("money", TODAY, 5000)]).surcharge_total
@@ -126,3 +137,12 @@ def test_money_format_and_parse():
     for bad in ("", "abc", "1,234", "-5"):
         with pytest.raises(ValueError):
             parse_eur(bad)
+
+
+def test_fractional_quantity_parse_and_format():
+    assert parse_quantity("1,25") == Decimal("1.25")
+    assert parse_quantity("0.125") == Decimal("0.125")
+    assert fmt_quantity(Decimal("1234.500")) == "1.234,5"
+    for bad in ("", "0", "1,2345", "-1"):
+        with pytest.raises(ValueError):
+            parse_quantity(bad)

@@ -47,12 +47,33 @@ def m0004_cash_contact(conn):
     if "contact_id" not in cols:
         conn.execute(text("ALTER TABLE cash_entries ADD COLUMN contact_id INTEGER REFERENCES contacts(id)"))
     if "pieces" not in cols:
+<<<<<<< Updated upstream
         conn.execute(text("ALTER TABLE cash_entries ADD COLUMN pieces INTEGER"))
+=======
+        conn.execute(text("ALTER TABLE cash_entries ADD COLUMN pieces DECIMAL(100,2)"))
+
+
+def m0005_fractional_quantities(conn):
+    """Speichert Menge und Rückgaben in Tausendsteln statt ganzen Einheiten."""
+    conn.execute(text("UPDATE entries SET quantity = quantity * 1000 WHERE quantity IS NOT NULL"))
+    conn.execute(text("UPDATE payments SET units = units * 1000"))
+
+
+def m0006_cashflow_fractional_pieces(conn):
+    """Speichert Cashflow-Mengen in Tausendsteln."""
+    conn.execute(text("UPDATE cash_entries SET pieces = pieces * 1000 WHERE pieces IS NOT NULL"))
+>>>>>>> Stashed changes
 
 
 MIGRATIONS = [("0001_baseline", m0001_baseline), ("0002_v2", m0002_v2),
               ("0003_cashflow_personal", m0003_cashflow_personal),
+<<<<<<< Updated upstream
               ("0004_cash_contact", m0004_cash_contact)]
+=======
+              ("0004_cash_contact", m0004_cash_contact),
+              ("0005_fractional_quantities", m0005_fractional_quantities),
+              ("0006_cashflow_fractional_pieces", m0006_cashflow_fractional_pieces)]
+>>>>>>> Stashed changes
 
 
 def run(engine):

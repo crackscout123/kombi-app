@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal
 from typing import Dict, List, Optional, Sequence
 
 CAP_NONE, CAP_AMOUNT, CAP_WEEKS = "none", "amount", "weeks"
@@ -17,7 +18,7 @@ ST_OPEN, ST_PARTIAL, ST_DONE = "open", "partial", "done"
 class EntryInput:
     loan_date: date
     principal_cents: int
-    quantity: Optional[int] = None  # nur Geräte/Objekte (Einheit "g")
+    quantity: Optional[Decimal] = None  # Geräte/Objekte, Einheit "g"
     rate_cents: int = 0
     overrides: Dict[int, int] = field(default_factory=dict)  # Woche -> Cent
     cap_type: str = CAP_NONE
@@ -29,7 +30,7 @@ class PaymentInput:
     kind: str  # "money" | "return"
     paid_on: date
     amount_cents: int = 0
-    units: int = 0
+    units: Decimal = Decimal("0")
     order: str = SURCHARGE_FIRST
 
 
@@ -41,7 +42,7 @@ class Result:
     surcharge_total: int
     cap_reached: bool
     principal_total: int
-    returned_units: int
+    returned_units: Decimal
     returned_value: int
     money_paid: int
     open_surcharge: int
@@ -89,12 +90,12 @@ def cap_reached(entry: EntryInput, weeks: int) -> bool:
     return False
 
 
-def returned_value(entry: EntryInput, units: int) -> int:
+def returned_value(entry: EntryInput, units: Decimal) -> int:
     """Kumulativ gerechnet, damit die letzte Rückgabe exakt auf den Gesamtwert aufgeht."""
     if not entry.quantity:
         return 0
     u = max(0, min(units, entry.quantity))
-    return entry.principal_cents * u // entry.quantity
+    return int(entry.principal_cents * u // entry.quantity)
 
 
 def compute(entry: EntryInput, payments: Sequence[PaymentInput], today: date) -> Result:
@@ -103,11 +104,11 @@ def compute(entry: EntryInput, payments: Sequence[PaymentInput], today: date) ->
     wc = counted_weeks(entry, weeks)
     surcharge = surcharge_for_weeks(entry, weeks)
 
-    r_units = sum(p.units for p in payments if p.kind == "return")
+    r_units = sum((p.units for p in payments if p.kind == "return"), Decimal("0"))
     if entry.quantity:
         r_units = min(r_units, entry.quantity)
     else:
-        r_units = 0
+        r_units = Decimal("0")
     r_value = returned_value(entry, r_units)
     principal_open = entry.principal_cents - r_value
 

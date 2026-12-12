@@ -23,7 +23,7 @@
     <dt>Leihdatum</dt><dd>{{ e.loan_date|ddate }} (Tag {{ r.days }}, {{ r.weeks }} Woche{{ 'n' if r.weeks != 1 }} angerechnet{% if r.weeks_counted != r.weeks %}, begrenzt auf {{ r.weeks_counted }}{% endif %})</dd>
     <dt>Wochensatz</dt><dd>{{ e.rate_cents|eur }}{% if e.overrides %} (mit {{ e.overrides|length }} Überschreibung{{ 'en' if e.overrides|length != 1 }}){% endif %}</dd>
     <dt>Deckel</dt><dd>{% if e.cap_type == 'amount' %}max. {{ e.cap_value|eur }} Aufpreis{% elif e.cap_type == 'weeks' %}max. {{ e.cap_value }} Wochen{% else %}keiner{% endif %}{% if r.cap_reached %} – <strong>erreicht</strong>{% endif %}</dd>
-    {% if e.category == 'item' %}<dt>Wert</dt><dd>{{ e.principal_cents|eur }} gesamt · {{ (e.principal_cents // e.quantity)|eur }} pro Stück{% if e.principal_cents % e.quantity %} (gerundet){% endif %} · zurück: {{ r.returned_units }}g von {{ e.quantity }}g</dd>{% endif %}
+    {% if e.category == 'item' %}<dt>Wert</dt><dd>{{ e.principal_cents|eur }} gesamt · {{ (e.principal_cents // e.quantity)|eur }} pro Stück{% if e.principal_cents % e.quantity %} (gerundet){% endif %} · zurück: {{ r.returned_units|quantity }}g von {{ e.quantity|quantity }}g</dd>{% endif %}
     {% if e.exclude_from_total %}<dt>Hinweis</dt><dd>Aus Kontakt-Gesamtabrechnung ausgeschlossen</dd>{% endif %}
     {% if e.note %}<dt>Notiz</dt><dd>{{ e.note }}</dd>{% endif %}
   </dl>
@@ -36,7 +36,7 @@
   {% for p in e.payments %}
   <tr><td>{{ p.paid_on|ddate }}</td>
     <td>{{ 'Zahlung' if p.kind == 'money' else 'Rückgabe' }}</td>
-    <td class="num">{% if p.kind == 'money' %}{{ p.amount_cents|eur }}{% else %}{{ p.units }}g{% endif %}</td>
+    <td class="num">{% if p.kind == 'money' %}{{ p.amount_cents|eur }}{% else %}{{ p.units|quantity }}g{% endif %}</td>
     <td>{% if p.kind == 'money' %}{{ 'zuerst Aufpreise' if p.order_mode == 'surcharge_first' else 'zuerst Hauptschuld' }}{% else %}–{% endif %}</td>
     <td>{{ p.note or '' }}</td>
     {% if not support %}<td class="row">

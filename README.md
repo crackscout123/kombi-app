@@ -35,7 +35,7 @@ Hauptschuld in Cent, Stückzahl, Wochensatz, Deckel-Art/-Wert, Ausschluss-Flag) 
 ## Annahmen
 1. Stack-Wahl Flask + PostgreSQL + Jinja; Live-Vorschau per kleinem Vanilla-JS, das den Server-Endpunkt `/entries/preview` nutzt (eine Rechenlogik).
 2. Geldzahlungen werden chronologisch gegen den **heute** aufgelaufenen Aufpreis und die aktuelle Hauptschuld verrechnet. Die Reihenfolge beeinflusst nur die Aufteilung, nie den Saldo. Änderungen wirken rückwirkend.
-3. Geräte: Stückzahl in „g“ = Geräteanzahl. Hauptschuld-Reduktion bei Rückgabe = Gesamtwert × zurückgegebene Stücke ÷ Stückzahl (ganzzahlig, kumulativ gerundet, damit das letzte Stück exakt aufgeht). Geräte können zusätzlich per Geld getilgt werden.
+3. Geräte/Objekte und Cashflow: Mengen in „g“ können bis zu drei Nachkommastellen enthalten. Hauptschuld-Reduktion bei Rückgabe = Gesamtwert × zurückgegebene Menge ÷ Gesamtmenge (ganzzahlig, kumulativ gerundet, damit die letzte Rückgabe exakt aufgeht). Geräte können zusätzlich per Geld getilgt werden.
 4. Wochen-Deckel: Wochen nach dem Deckel zählen nicht. Überschreibungen für Wochen jenseits der angerechneten Wochen werden ignoriert. Betrags-Deckel begrenzt die Summe inkl. Überschreibungen.
 5. Leihdatum in der Zukunft → 0 angerechnete Wochen. Zahlungsdaten dürfen nicht in der Zukunft liegen.
 6. Dashboard-Summen enthalten alle Einträge; das Ausschluss-Flag wirkt nur auf den Kontakt-Gesamtsaldo.

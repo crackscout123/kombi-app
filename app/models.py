@@ -1,13 +1,33 @@
 from datetime import date, datetime
+from decimal import Decimal
 from typing import List, Optional
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, TypeDecorator, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
-from .util import utcnow
+from .util import fmt_quantity, utcnow
 
 BIG = BigInteger().with_variant(Integer, "sqlite")
+QUANTITY_SCALE = Decimal("1000")
+
+
+class QuantityType(TypeDecorator):
+    impl = Integer
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        scaled = Decimal(str(value)) * QUANTITY_SCALE
+        if scaled != scaled.to_integral_value():
+            raise ValueError("Mengen dürfen höchstens drei Nachkommastellen haben.")
+        return int(scaled)
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return None
+        return Decimal(value) / QUANTITY_SCALE
 
 
 class User(Base):
@@ -61,7 +81,7 @@ class Entry(Base):
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     loan_date: Mapped[date] = mapped_column(Date)
     principal_cents: Mapped[int] = mapped_column(BIG)
-    quantity: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    quantity: Mapped[Optional[Decimal]] = mapped_column(QuantityType(), nullable=True)
     rate_cents: Mapped[int] = mapped_column(BIG, default=0)
     cap_type: Mapped[str] = mapped_column(String(8), default="none")
     cap_value: Mapped[int] = mapped_column(BIG, default=0)
@@ -76,7 +96,7 @@ class Entry(Base):
     @property
     def label(self):
         if self.category == "item":
-            return f"{self.quantity}g {self.title}"
+            return f"{fmt_quantity(self.quantity)}g {self.title}"
         return self.title or "Geld"
 
 
@@ -95,7 +115,7 @@ class Payment(Base):
     entry_id: Mapped[int] = mapped_column(ForeignKey("entries.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(8))  # money | return
     amount_cents: Mapped[int] = mapped_column(BIG, default=0)
-    units: Mapped[int] = mapped_column(Integer, default=0)
+    units: Mapped[Decimal] = mapped_column(QuantityType(), default=0)
     order_mode: Mapped[str] = mapped_column(String(20), default="surcharge_first")
     paid_on: Mapped[date] = mapped_column(Date)
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -109,7 +129,11 @@ class CashEntry(Base):
     contact_id: Mapped[Optional[int]] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True, index=True)
     direction: Mapped[str] = mapped_column(String(3))  # in (Einnahme) | out (Ausgabe)
     amount_cents: Mapped[int] = mapped_column(BIG)
+<<<<<<< Updated upstream
     pieces: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+=======
+    pieces: Mapped[Optional[Decimal]] = mapped_column(QuantityType(), nullable=True)
+>>>>>>> Stashed changes
     occurred_on: Mapped[date] = mapped_column(Date, index=True)
     note: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)  # optional: wo / wie
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

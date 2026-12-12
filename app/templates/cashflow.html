@@ -3,7 +3,7 @@
 <div class="row between"><h1>Cashflow</h1>
   <div class="row"><a class="btn" href="{{ url_for('v2.cash_new', typ='in') }}">+ Einnahme</a>
   <a class="btn ghost" href="{{ url_for('v2.cash_new', typ='out') }}">+ Ausgabe</a></div></div>
-<form method="get" class="card form row">
+<form method="get" class="card filters">
   <label>Zeitraum<select name="zeitraum">{% for k, v in ZEIT.items() %}<option value="{{ k }}" {{ 'selected' if k == z }}>{{ v }}</option>{% endfor %}</select></label>
   <label>Top<select name="top">{% for n in range(1, 11) %}<option value="{{ n }}" {{ 'selected' if n == top }}>{{ n }}</option>{% endfor %}</select></label>
   <button class="btn">Anzeigen</button>
@@ -25,13 +25,13 @@
 
 {% if anomalies %}
 <div class="card"><strong>Auffälligkeiten</strong> <small class="muted">(mehr als das Doppelte des Durchschnitts der letzten 90 Tage)</small>
-<ul>{% for r in anomalies %}<li>{{ r.occurred_on|ddate }} · {{ DIRS[r.direction] }} {{ r.amount_cents|eur }}{% if r.note %} · {{ r.note }}{% endif %}</li>{% endfor %}</ul></div>
+<ul>{% for r in anomalies %}<li>{{ r.occurred_on|ddate }} · {{ DIRS[r.direction] }} {{ r.amount_cents|eur }}{% if r.contact %} · {{ r.contact.display }}{% endif %}{% if r.note %} · {{ r.note }}{% endif %}</li>{% endfor %}</ul></div>
 {% endif %}
 
 <div class="grid2">
 {% for d in ['in', 'out'] %}
   <div class="card"><strong>Top {{ top }} {{ 'Einnahmen' if d == 'in' else 'Ausgaben' }}</strong>
-  {% if tops[d] %}<ol>{% for r in tops[d] %}<li>{{ r.amount_cents|eur }} · {{ r.occurred_on|ddate }}{% if r.note %} · {{ r.note }}{% endif %}</li>{% endfor %}</ol>{% else %}<p class="muted">Keine Einträge.</p>{% endif %}
+  {% if tops[d] %}<ol>{% for r in tops[d] %}<li>{{ r.amount_cents|eur }} · {{ r.occurred_on|ddate }}{% if r.contact %} · {{ r.contact.display }}{% endif %}{% if r.note %} · {{ r.note }}{% endif %}</li>{% endfor %}</ol>{% else %}<p class="muted">Keine Einträge.</p>{% endif %}
   <strong>Top {{ top }} nach Wo / Wie</strong>
   {% if sources[d] %}<ol>{% for label, sum_, n in sources[d] %}<li>{{ label }} · {{ sum_|eur }} ({{ n }}×)</li>{% endfor %}</ol>{% else %}<p class="muted">Keine Einträge.</p>{% endif %}
   </div>
@@ -40,9 +40,10 @@
 
 <h2>Einträge</h2>
 {% if rows %}
-<div class="tablewrap"><table><thead><tr><th>Datum</th><th>Art</th><th>Wo / Wie</th><th class="num">Betrag</th><th></th></tr></thead><tbody>
+<div class="tablewrap"><table><thead><tr><th>Datum</th><th>Art</th><th>Kontakt</th><th class="num">Menge</th><th class="num">Betrag</th><th></th></tr></thead><tbody>
 {% for r in rows %}
-<tr><td>{{ r.occurred_on|ddate }}</td><td>{{ DIRS[r.direction] }}</td><td>{{ r.note or '–' }}</td>
+<tr><td>{{ r.occurred_on|ddate }}</td><td>{{ DIRS[r.direction] }}</td><td>{{ r.contact.display if r.contact else '–' }}</td>
+<td class="num">{{ (r.pieces|quantity ~ 'g') if r.pieces is not none else '–' }}</td>
 <td class="num"><strong class="{{ 'pos' if r.direction == 'in' else 'neg' }}">{{ '+' if r.direction == 'in' else '−' }}{{ r.amount_cents|eur }}</strong></td>
 <td class="row"><a class="btn small ghost" href="{{ url_for('v2.cash_edit', eid=r.id) }}">Bearbeiten</a>
 <form method="post" action="{{ url_for('v2.cash_delete', eid=r.id) }}" class="inline" data-confirm="Eintrag löschen?">

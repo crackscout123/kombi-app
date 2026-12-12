@@ -13,7 +13,7 @@
     <label>Kategorie
       <select name="category">
         <option value="money" {{ 'selected' if f.get('category') != 'item' }}>Geld</option>
-        <option value="item" {{ 'selected' if f.get('category') == 'item' }}>Gerät/Objekt (g = Geräteanzahl)</option>
+        <option value="item" {{ 'selected' if f.get('category') == 'item' }}>Gerät/Objekt (Menge in g)</option>
       </select></label>
     <label>Kontakt
       <select name="contact_id" required>
@@ -22,7 +22,7 @@
       </select></label>
     <label>Leihdatum (TT.MM.JJJJ)<input type="date" name="loan_date" value="{{ f.get('loan_date', '') }}" required placeholder="TT.MM.JJJJ" inputmode="numeric"></label>
     <label class="only-item">Objekt (z. B. Ladekabel)<input name="title" maxlength="120" value="{{ f.get('title', '') }}"></label>
-    <label class="only-item">Stückzahl in g (Geräteanzahl)<input name="quantity" inputmode="numeric" value="{{ f.get('quantity', '') }}"></label>
+    <label class="only-item">Menge in g (bis 3 Nachkommastellen)<input name="quantity" inputmode="decimal" value="{{ f.get('quantity', '') }}"></label>
     <label><span class="only-money">Betrag in EUR</span><span class="only-item">Wiederbeschaffungswert gesamt in EUR</span>
       <input name="amount" inputmode="decimal" required placeholder="0,00" value="{{ f.get('amount', '') }}"></label>
     <label>Aufpreis pro Woche in EUR (0 = zinsfrei)<input name="rate" inputmode="decimal" value="{{ f.get('rate', '0,00') }}"></label>

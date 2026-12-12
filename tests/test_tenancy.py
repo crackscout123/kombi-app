@@ -1,13 +1,16 @@
 import re
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import create_engine, select, text
 
 from app import create_app
 from app.db import Session
-from app.models import Contact, Entry, SupportGrant, User
+from app.models import CashEntry, Contact, Entry, SupportGrant, User
+from app.migrations import m0005_fractional_quantities, m0006_cashflow_fractional_pieces
 from app.security import hash_password
+from app.services import evaluate
 from app.util import today_berlin
 
 
@@ -76,6 +79,68 @@ def test_cannot_use_foreign_contact(app):
     r = post(c, "/entries/new", {"direction": "give", "category": "money", "contact_id": cid_a,
                                  "loan_date": "01.01.2026", "amount": "10", "rate": "0", "cap_type": "none"})
     assert r.status_code == 400
+
+
+def test_fractional_quantity_entry_and_return(app):
+    c = login(app, "alice")
+    _, _, cid = ids(app, "alice")
+    created = post(c, "/entries/new", {
+        "direction": "give", "category": "item", "contact_id": cid,
+        "loan_date": today_berlin().isoformat(), "title": "Flüssigkeit",
+        "quantity": "1,5", "amount": "30", "rate": "0", "cap_type": "none",
+    })
+    assert created.status_code == 302
+    eid = int(created.headers["Location"].rsplit("/", 1)[-1])
+    returned = post(c, f"/entries/{eid}/payments/new", {
+        "kind": "return", "units": "0,5", "paid_on": today_berlin().isoformat(),
+    })
+    assert returned.status_code == 302
+    with app.app_context():
+        entry = Session.get(Entry, eid)
+        assert entry.quantity == Decimal("1.5")
+        assert entry.payments[0].units == Decimal("0.5")
+        assert evaluate(entry).open_principal == 2000
+    detail = c.get(f"/entries/{eid}").get_data(as_text=True)
+    assert "zurück: 0,5g von 1,5g" in detail
+
+
+def test_fractional_quantity_migration_scales_existing_rows():
+    engine = create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE entries (id INTEGER PRIMARY KEY, quantity INTEGER)"))
+        conn.execute(text("CREATE TABLE payments (id INTEGER PRIMARY KEY, units INTEGER)"))
+        conn.execute(text("INSERT INTO entries VALUES (1, 2)"))
+        conn.execute(text("INSERT INTO payments VALUES (1, 1)"))
+        m0005_fractional_quantities(conn)
+        assert conn.scalar(text("SELECT quantity FROM entries WHERE id = 1")) == 2000
+        assert conn.scalar(text("SELECT units FROM payments WHERE id = 1")) == 1000
+    engine.dispose()
+
+
+def test_fractional_cashflow_quantity_round_trips(app):
+    c = login(app, "alice")
+    created = post(c, "/cashflow/new", {
+        "direction": "out", "amount": "5", "pieces": "1,25",
+        "occurred_on": today_berlin().isoformat(),
+    })
+    assert created.status_code == 302
+    with app.app_context():
+        entry = Session.scalar(select(CashEntry))
+        assert entry.pieces == Decimal("1.25")
+        eid = entry.id
+    assert "1,25g" in c.get("/cashflow").get_data(as_text=True)
+    edit_page = c.get(f"/cashflow/{eid}/edit").get_data(as_text=True)
+    assert 'name="pieces" inputmode="decimal" placeholder="0,00g" value="1,25"' in edit_page
+
+
+def test_cashflow_quantity_migration_scales_existing_rows():
+    engine = create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE cash_entries (id INTEGER PRIMARY KEY, pieces DECIMAL(100,2))"))
+        conn.execute(text("INSERT INTO cash_entries VALUES (1, 2)"))
+        m0006_cashflow_fractional_pieces(conn)
+        assert conn.scalar(text("SELECT pieces FROM cash_entries WHERE id = 1")) == 2000
+    engine.dispose()
 
 
 def test_dashboard_lists_only_own(app):

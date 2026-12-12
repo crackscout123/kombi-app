@@ -1,6 +1,7 @@
 import re
 import secrets
 from datetime import timedelta
+from decimal import Decimal
 
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 from sqlalchemy import select
@@ -9,7 +10,7 @@ from . import engine as eng, services as svc, util
 from .db import Session
 from .models import Contact, Entry, Payment, SupportGrant, SupportLog, WeekOverride
 from .security import (check_new_password, client_ip, hash_password, login_required, sha256, verify_password)
-from .util import parse_date, parse_eur, parse_int, today_berlin, utcnow
+from .util import fmt_quantity, parse_date, parse_eur, parse_int, parse_quantity, today_berlin, utcnow
 
 bp = Blueprint("main", __name__)
 RELATIONS = {"friend": "Freund", "family": "Familie", "work": "Arbeit", "other": "Anderes"}
@@ -125,7 +126,7 @@ def parse_entry_form(form):
     if d["category"] == "item":
         if not d["title"]:
             errors.append("Bitte eine Objektbezeichnung angeben.")
-        d["quantity"] = attempt(parse_int, form.get("quantity"), 1, 100000, "Stückzahl (g)")
+        d["quantity"] = attempt(parse_quantity, form.get("quantity"), label="Menge (g)")
     d["principal_cents"] = attempt(parse_eur, form.get("amount"))
     if d["principal_cents"] is not None and d["principal_cents"] <= 0:
         errors.append("Der Betrag bzw. Gesamtwert muss größer als 0 sein.")
@@ -152,7 +153,8 @@ def apply_entry(e, d):
 def form_values_from_entry(e):
     ov = "\n".join(f"{o.week_no}={util.fmt_eur(o.rate_cents)[:-2]}" for o in sorted(e.overrides, key=lambda o: o.week_no))
     return {"direction": e.direction, "category": e.category, "contact_id": e.contact_id,
-            "loan_date": util.fmt_date(e.loan_date), "title": e.title or "", "quantity": e.quantity or "",
+            "loan_date": util.fmt_date(e.loan_date), "title": e.title or "",
+            "quantity": fmt_quantity(e.quantity) if e.quantity else "",
             "amount": util.fmt_eur(e.principal_cents)[:-2], "note": e.note or "",
             "rate": util.fmt_eur(e.rate_cents)[:-2], "cap_type": e.cap_type,
             "cap_value": (util.fmt_eur(e.cap_value)[:-2] if e.cap_type == "amount" else (e.cap_value if e.cap_type == "weeks" else "")),
@@ -198,7 +200,7 @@ def entry_edit(eid):
         if d.get("category") == "money" and returned:
             errors.append("Kategorie kann nicht auf Geld geändert werden, solange Rückgaben existieren.")
         if d.get("category") == "item" and d.get("quantity") and d["quantity"] < returned:
-            errors.append(f"Stückzahl darf nicht unter den bereits zurückgegebenen {returned}g liegen.")
+            errors.append(f"Menge darf nicht unter den bereits zurückgegebenen {fmt_quantity(returned)}g liegen.")
         if errors:
             for m in errors:
                 flash(m, "error")
@@ -269,9 +271,9 @@ def parse_payment_form(form, e, skip_id=None):
         return dict(kind=kind, amount_cents=amt, units=0, order_mode=order, paid_on=paid_on, note=note)
     already = sum(p.units for p in e.payments if p.kind == "return" and p.id != skip_id)
     left = (e.quantity or 0) - already
-    units = parse_int(form.get("units"), 1, max(left, 1), "Stückzahl")
+    units = parse_quantity(form.get("units"), hi=max(left, Decimal("0.001")), label="Menge")
     if units > left:
-        raise ValueError(f"Es sind nur noch {left}g offen.")
+        raise ValueError(f"Es sind nur noch {fmt_quantity(left)}g offen.")
     return dict(kind=kind, amount_cents=0, units=units, order_mode="surcharge_first", paid_on=paid_on, note=note)
 
 

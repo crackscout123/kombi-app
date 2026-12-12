@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Berlin")
 MAX_CENTS = 10 ** 11
+MAX_QUANTITY = Decimal("100000")
 
 
 def env(name, default=None):
@@ -92,3 +93,26 @@ def parse_int(text, lo=0, hi=10 ** 6, label="Zahl"):
     if v < lo or v > hi:
         raise ValueError(f"{label}: erlaubt sind {lo} bis {hi}.")
     return v
+
+
+def parse_quantity(text, lo=Decimal("0.001"), hi=MAX_QUANTITY, label="Menge"):
+    """Liest Mengen mit bis zu drei Nachkommastellen ein."""
+    s = str(text or "").strip()
+    if not re.fullmatch(r"\d+(?:[,.]\d{1,3})?", s):
+        raise ValueError(f"{label}: bitte eine Zahl mit höchstens drei Nachkommastellen angeben.")
+    try:
+        value = Decimal(s.replace(",", "."))
+    except InvalidOperation:
+        raise ValueError(f"{label}: bitte eine gültige Zahl angeben.")
+    if value < lo or value > hi:
+        raise ValueError(f"{label}: erlaubt sind {fmt_quantity(lo)} bis {fmt_quantity(hi)}.")
+    return value
+
+
+def fmt_quantity(value):
+    """Formatiert Mengen deutsch und ohne unnötige Endnullen."""
+    amount = Decimal(str(value or 0))
+    whole, fractional = f"{amount:.3f}".split(".")
+    whole = f"{int(whole):,}".replace(",", ".")
+    fractional = fractional.rstrip("0")
+    return whole + ("," + fractional if fractional else "")

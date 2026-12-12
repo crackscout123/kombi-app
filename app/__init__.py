@@ -130,6 +130,7 @@ def create_app(config=None):
         return {"app_name": S.get("app_name"), "csrf_token": csrf_token, "me": g.get("user"), "max_kombi": max_kombi}
 
     app.add_template_filter(util.fmt_eur, "eur")
+    app.add_template_filter(util.fmt_quantity, "quantity")
     app.add_template_filter(util.fmt_date, "ddate")
     app.add_template_filter(util.fmt_dt, "dtime")
 

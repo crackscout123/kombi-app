@@ -1,14 +1,16 @@
 import calendar
 from datetime import timedelta
+from decimal import Decimal
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from sqlalchemy import select
 
 from . import appsettings as S
+from . import services as svc
 from .db import Session
 from .models import CashEntry, Contact
 from .security import admin_required, login_required
-from .util import parse_date, parse_eur, parse_int, today_berlin, fmt_date
+from .util import fmt_eur, fmt_quantity, parse_date, parse_eur, parse_int, parse_quantity, today_berlin, fmt_date
 
 bp = Blueprint("v2", __name__)
 DIRS = {"in": "Einnahme", "out": "Ausgabe"}
@@ -18,32 +20,30 @@ NEAR = 0.8
 
 # ---------------------------------------------------------------- Max-Kombi / Sperre
 def max_kombi():
+    """Limit in ganzen EUR pro Kontakt (0 = kein Limit)."""
     try:
         return max(0, int(S.get("max_kombi_g") or 0))
     except ValueError:
         return 0
 
 
-def open_grams(c):
-    total = 0
-    for e in c.entries:
-        if e.direction == "give" and e.category == "item":
-            back = sum(p.units for p in e.payments if p.kind == "return")
-            total += max(0, (e.quantity or 0) - back)
-    return total
+def open_cents(c):
+    """Offene Forderungen (verliehen) an diesen Kontakt in Cent; ausgeschlossene Einträge zählen nicht."""
+    return sum(max(0, svc.evaluate(e).saldo) for e in c.entries
+               if e.direction == "give" and not e.exclude_from_total)
 
 
 def kombi_state(c):
-    limit, grams = max_kombi(), open_grams(c)
+    limit, open_c = max_kombi() * 100, open_cents(c)
     if not limit:
         state = "ok"
-    elif grams > limit:
+    elif open_c > limit:
         state = "over"
-    elif grams >= limit * NEAR:
+    elif open_c >= limit * NEAR:
         state = "near"
     else:
         state = "ok"
-    return state, grams, limit
+    return state, open_c, limit
 
 
 def lock_info(c):
@@ -75,23 +75,23 @@ def enforce_entry_rules():
     if lk:
         flash(f"Neue Einträge für {c.display} sind blockiert ({lk}).", "error")
         return again(400)
-    limit = max_kombi()
-    if limit and request.form.get("direction") == "give" and request.form.get("category") == "item":
+    limit = max_kombi() * 100
+    if limit and request.form.get("direction") == "give":
         try:
-            qty = int((request.form.get("quantity") or "").strip())
+            new_c = parse_eur(request.form.get("amount"))
         except ValueError:
             return None
-        if qty < 1:
+        if new_c < 1:
             return None
-        total = open_grams(c) + qty
+        total = open_cents(c) + new_c
         if total > limit:
             stage = request.form.get("confirm_max", type=int, default=0)
             if stage < 2:
-                flash(f"Max-Kombi überschritten: {c.display} hätte {total}g offen (Limit {limit}g). "
+                flash(f"Max-Kombi überschritten: {c.display} hätte {fmt_eur(total)} offen (Limit {fmt_eur(limit)}). "
                       f"Zum Fortfahren erneut speichern (Bestätigung {stage + 1}/2).", "error")
                 return again(200, stage + 1)
         elif total >= limit * NEAR:
-            flash(f"Achtung: {c.display} liegt mit {total}g nah am Max-Kombi-Limit ({limit}g).", "warn")
+            flash(f"Achtung: {c.display} liegt mit {fmt_eur(total)} nah am Max-Kombi-Limit ({fmt_eur(limit)}).", "warn")
     return None
 
 
@@ -140,7 +140,7 @@ def contact_lock(cid):
 @admin_required
 def max_kombi_save():
     try:
-        v = parse_int((request.form.get("max_kombi") or "0").strip(), 0, 100000, "Max-Kombi")
+        v = parse_int((request.form.get("max_kombi") or "0").strip(), 0, 1000000, "Max-Kombi")
     except ValueError as exc:
         flash(str(exc), "error")
         return redirect(url_for("admin.config"))
@@ -174,6 +174,7 @@ def parse_cash_form(form):
     except ValueError as exc:
         errors.append(str(exc))
     d["note"] = (form.get("note") or "").strip()[:200] or None
+<<<<<<< Updated upstream
     raw = (form.get("pieces") or "").strip().lower().rstrip("g").strip().replace(",", ".")
     d["pieces"] = None
     if raw:
@@ -183,6 +184,15 @@ def parse_cash_form(form):
                 raise ValueError
         except ValueError:
             errors.append("Ungültige Menge.")
+=======
+    raw = (form.get("pieces") or "").strip().lower().rstrip("g").strip()
+    d["pieces"] = None
+    if raw:
+        try:
+            d["pieces"] = parse_quantity(raw, lo=Decimal("0"), label="Menge")
+        except ValueError as exc:
+            errors.append(str(exc))
+>>>>>>> Stashed changes
     cid = form.get("contact_id", type=int)
     d["contact_id"] = None
     if cid:
@@ -303,7 +313,12 @@ def cash_edit(eid):
     cents = e.amount_cents
     f = {"direction": e.direction, "occurred_on": e.occurred_on.isoformat(),
          "amount": f"{cents // 100},{cents % 100:02d}", "note": e.note or "",
+<<<<<<< Updated upstream
          "contact_id": e.contact_id or "", "pieces": e.pieces if e.pieces is not None else ""}
+=======
+         "contact_id": e.contact_id or "",
+         "pieces": fmt_quantity(e.pieces) if e.pieces is not None else ""}
+>>>>>>> Stashed changes
     return render_template("cashflow_form.html", f=f, edit=True, DIRS=DIRS, contacts=_contacts())
 
 

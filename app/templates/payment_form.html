@@ -17,7 +17,7 @@
         <option value="surcharge_first" {{ 'selected' if f.get('order') != 'principal_first' }}>Zuerst Aufpreise</option>
         <option value="principal_first" {{ 'selected' if f.get('order') == 'principal_first' }}>Zuerst Hauptschuld</option>
       </select></label>
-    <label class="only-return">Zurückgegebene Stückzahl (g)<input name="units" inputmode="numeric" value="{{ f.get('units', '') }}"></label>
+    <label class="only-return">Zurückgegebene Menge (g)<input name="units" inputmode="decimal" value="{{ f.get('units', '') }}"></label>
   </div>
   <label>Notiz<textarea name="note" rows="2" maxlength="1000">{{ f.get('note', '') }}</textarea></label>
   <div class="preview" id="preview" aria-live="polite">Vorschau …</div>
