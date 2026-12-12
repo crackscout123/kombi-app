@@ -99,6 +99,20 @@ class Payment(Base):
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
 
+class CashEntry(Base):
+    __tablename__ = "cash_entries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    contact_id: Mapped[Optional[int]] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True, index=True)
+    direction: Mapped[str] = mapped_column(String(3))  # in | out
+    amount_cents: Mapped[int] = mapped_column(BIG)
+    pieces: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    occurred_on: Mapped[date] = mapped_column(Date, index=True)
+    note: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+
+    contact: Mapped[Optional[Contact]] = relationship()
+
+
 class Setting(Base):
     __tablename__ = "settings"
     key: Mapped[str] = mapped_column(String(64), primary_key=True)

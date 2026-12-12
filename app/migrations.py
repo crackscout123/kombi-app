@@ -5,7 +5,7 @@ Neue Schemaänderungen: neue Funktion `m000X_...` schreiben und unten in MIGRATI
 """
 import logging
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from .db import Base
 from . import models  # noqa: F401  (registriert Tabellen)
@@ -18,7 +18,16 @@ def m0001_baseline(conn):
     Base.metadata.create_all(conn)
 
 
-MIGRATIONS = [("0001_baseline", m0001_baseline)]
+def m0002_cash_contact(conn):
+    Base.metadata.create_all(conn)  # legt cash_entries an, falls noch nicht vorhanden
+    cols = {c["name"] for c in inspect(conn).get_columns("cash_entries")}
+    if "contact_id" not in cols:
+        conn.execute(text("ALTER TABLE cash_entries ADD COLUMN contact_id INTEGER REFERENCES contacts(id)"))
+    if "pieces" not in cols:
+        conn.execute(text("ALTER TABLE cash_entries ADD COLUMN pieces INTEGER"))
+
+
+MIGRATIONS = [("0001_baseline", m0001_baseline), ("0002_cash_contact", m0002_cash_contact)]
 
 
 def run(engine):
