@@ -41,8 +41,18 @@ def m0003_cashflow_personal(conn):
     Base.metadata.create_all(conn)
 
 
+def m0004_cash_contact(conn):
+    """Cashflow: optionaler Kontakt und Menge pro Eintrag."""
+    cols = {c["name"] for c in inspect(conn).get_columns("cash_entries")}
+    if "contact_id" not in cols:
+        conn.execute(text("ALTER TABLE cash_entries ADD COLUMN contact_id INTEGER REFERENCES contacts(id)"))
+    if "pieces" not in cols:
+        conn.execute(text("ALTER TABLE cash_entries ADD COLUMN pieces INTEGER"))
+
+
 MIGRATIONS = [("0001_baseline", m0001_baseline), ("0002_v2", m0002_v2),
-              ("0003_cashflow_personal", m0003_cashflow_personal)]
+              ("0003_cashflow_personal", m0003_cashflow_personal),
+              ("0004_cash_contact", m0004_cash_contact)]
 
 
 def run(engine):
