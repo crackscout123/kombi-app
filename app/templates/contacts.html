@@ -6,7 +6,7 @@
 {% for c, bal in items %}
 {% set st, gr, lim = kombi_state(c) %}
 <tr><td><a class="kb-{{ st }}" href="{{ url_for('main.dashboard', kontakt=c.id) }}">{{ c.display }}</a>
-{% if lim %}<br><small class="muted">{{ gr }}g / {{ lim }}g Kombi offen</small>{% endif %}
+{% if lim %}<br><small class="muted">{{ gr|eur }} / {{ lim|eur }} Kombi offen</small>{% endif %}
 {% if lock_info(c) %}<br><small class="muted">🔒 {{ lock_info(c) }}</small>{% endif %}</td><td>{{ RELATIONS[c.relation] }}</td>
 <td class="num"><strong class="{{ 'pos' if bal > 0 else ('neg' if bal < 0 else '') }}">{{ bal|eur }}</strong>
 <br><small class="muted">{{ 'schuldet dir' if bal > 0 else ('du schuldest' if bal < 0 else 'ausgeglichen') }}</small></td>
