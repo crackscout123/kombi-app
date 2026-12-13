@@ -6,7 +6,7 @@ from decimal import Decimal
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 from sqlalchemy import select
 
-from . import engine as eng, paycash, services as svc, util
+from . import engine as eng, loanstock, paycash, services as svc, util
 from .db import Session
 from .models import Contact, Entry, Payment, SupportGrant, SupportLog, WeekOverride
 from .security import (check_new_password, client_ip, hash_password, login_required, sha256, verify_password)
@@ -141,7 +141,24 @@ def parse_entry_form(form, force_category=None):
     except ValueError as exc:
         errors.append(str(exc))
     d["exclude_from_total"] = form.get("exclude") == "1"
+    # Optional: Verrechnung mit dem Bestand (nur bei verliehenen Leihen; Menge nur Pflicht, wenn ein Artikel gewählt ist)
+    d["stock_item_id"], d["stock_qty"] = None, None
+    sid = form.get("stock_item_id", type=int)
+    if sid and d["direction"] == "give":
+        d["stock_item_id"] = sid
+        raw_qty = (form.get("stock_qty") or "").strip().lower().rstrip("g").strip()
+        if not raw_qty:
+            errors.append("Bitte die Menge in g angeben, wenn ein Bestandsartikel gewählt ist.")
+        else:
+            d["stock_qty"] = attempt(parse_quantity, raw_qty, label="Menge aus Bestand (g)")
     return d, errors
+
+
+def _check_stock(d, entry_id=None):
+    """Prüft die Bestandsverrechnung. Gibt (fehler, warnung) zurück."""
+    if not d.get("stock_item_id") or d.get("stock_qty") is None:
+        return None, None
+    return loanstock.check(g.user.id, d["stock_item_id"], d["stock_qty"], entry_id)
 
 
 def apply_entry(e, d):
@@ -158,6 +175,7 @@ def apply_entry(e, d):
 
 def form_values_from_entry(e):
     ov = "\n".join(f"{o.week_no}={util.fmt_eur(o.rate_cents)[:-2]}" for o in sorted(e.overrides, key=lambda o: o.week_no))
+    link = loanstock.link_of(e.id)
     return {"direction": e.direction, "category": e.category, "contact_id": e.contact_id,
             "loan_date": e.loan_date.isoformat(), "due_date": e.due_date.isoformat() if e.due_date else "",
             "title": e.title or "",
@@ -165,7 +183,8 @@ def form_values_from_entry(e):
             "amount": util.fmt_eur(e.principal_cents)[:-2], "note": e.note or "",
             "rate": util.fmt_eur(e.rate_cents)[:-2], "cap_type": e.cap_type,
             "cap_value": (util.fmt_eur(e.cap_value)[:-2] if e.cap_type == "amount" else (e.cap_value if e.cap_type == "weeks" else "")),
-            "exclude": "1" if e.exclude_from_total else "", "overrides": ov}
+            "exclude": "1" if e.exclude_from_total else "", "overrides": ov,
+            "stock_item_id": link.item_id if link else "", "stock_qty": fmt_quantity(-link.delta) if link else ""}
 
 
 def _contacts():
@@ -178,6 +197,11 @@ def entry_new():
     contacts = _contacts()
     if request.method == "POST":
         d, errors = parse_entry_form(request.form, force_category="money")
+        warn = None
+        if not errors:
+            err, warn = _check_stock(d)
+            if err:
+                errors.append(err)
         if errors:
             for m in errors:
                 flash(m, "error")
@@ -185,7 +209,11 @@ def entry_new():
         e = Entry(user_id=g.user.id)
         apply_entry(e, d)
         Session.add(e)
+        Session.flush()
+        loanstock.sync(e, d["stock_item_id"], d["stock_qty"])
         Session.commit()
+        if warn:
+            flash(warn, "warn")
         flash("Eintrag angelegt.", "ok")
         return redirect(url_for("main.entry_detail", eid=e.id))
     if not contacts:
@@ -209,13 +237,21 @@ def entry_edit(eid):
             errors.append("Kategorie kann nicht auf Geld geändert werden, solange Rückgaben existieren.")
         if d.get("category") == "item" and d.get("quantity") and d["quantity"] < returned:
             errors.append(f"Menge darf nicht unter den bereits zurückgegebenen {fmt_quantity(returned)}g liegen.")
+        warn = None
+        if not errors:
+            err, warn = _check_stock(d, e.id)
+            if err:
+                errors.append(err)
         if errors:
             for m in errors:
                 flash(m, "error")
             return render_template("entry_form.html", f=request.form, contacts=contacts, edit=True, entry=e), 400
         apply_entry(e, d)
         paycash.sync_entry(e)
+        loanstock.sync(e, d["stock_item_id"], d["stock_qty"])
         Session.commit()
+        if warn:
+            flash(warn, "warn")
         flash("Eintrag gespeichert. Der Saldo wurde neu berechnet.", "ok")
         return redirect(url_for("main.entry_detail", eid=e.id))
     return render_template("entry_form.html", f=form_values_from_entry(e), contacts=contacts, edit=True, entry=e)
@@ -226,6 +262,7 @@ def entry_edit(eid):
 def entry_delete(eid):
     e = own_entry(eid)
     paycash.drop_entry(e)
+    loanstock.unlink(e.id)
     Session.delete(e)
     Session.commit()
     flash("Eintrag gelöscht.", "ok")
@@ -237,7 +274,7 @@ def entry_context(e):
     r = eng.compute(ei, pays, today_berlin())
     weeks = min(r.weeks, 104)
     return {"e": e, "r": r, "schedule": eng.schedule(ei, weeks), "sched_truncated": r.weeks > 104,
-            "STATUS": STATUS, "DIRECTIONS": DIRECTIONS, "today": today_berlin()}
+            "STATUS": STATUS, "DIRECTIONS": DIRECTIONS, "today": today_berlin(), "loan_stock": loanstock.info(e)}
 
 
 @bp.get("/entries/<int:eid>")

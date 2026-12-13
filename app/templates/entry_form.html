@@ -25,6 +25,12 @@
       </select></label>
     <label>Leihdatum<input type="date" name="loan_date" value="{{ f.get('loan_date', '') }}" required></label>
     <label>Fällig am (optional)<input type="date" name="due_date" value="{{ f.get('due_date', '') }}"></label>
+    <label class="only-give">Aus Bestand (optional)
+      <select name="stock_item_id">
+        <option value="">– kein Bestand –</option>
+        {% for it in loan_stock_items() %}<option value="{{ it.id }}" {{ 'selected' if f.get('stock_item_id')|string == it.id|string }}>{{ it.name }} ({{ it.quantity|qty }} {{ it.unit }} im Bestand)</option>{% endfor %}
+      </select></label>
+    <label class="only-give">Menge aus Bestand in g (Pflicht, wenn Bestand gewählt)<input name="stock_qty" inputmode="decimal" placeholder="0,00" value="{{ f.get('stock_qty', '') }}"></label>
     <label class="only-item">Objekt (z. B. Ladekabel)<input name="title" maxlength="120" value="{{ f.get('title', '') }}"></label>
     <label class="only-item">Menge in g (bis 3 Nachkommastellen)<input name="quantity" inputmode="decimal" value="{{ f.get('quantity', '') }}"></label>
     <label><span class="only-money">Betrag in EUR</span><span class="only-item">Wiederbeschaffungswert gesamt in EUR</span>
