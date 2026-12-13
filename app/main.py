@@ -6,7 +6,7 @@ from decimal import Decimal
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 from sqlalchemy import select
 
-from . import engine as eng, services as svc, util
+from . import engine as eng, paycash, services as svc, util
 from .db import Session
 from .models import Contact, Entry, Payment, SupportGrant, SupportLog, WeekOverride
 from .security import (check_new_password, client_ip, hash_password, login_required, sha256, verify_password)
@@ -214,6 +214,7 @@ def entry_edit(eid):
                 flash(m, "error")
             return render_template("entry_form.html", f=request.form, contacts=contacts, edit=True, entry=e), 400
         apply_entry(e, d)
+        paycash.sync_entry(e)
         Session.commit()
         flash("Eintrag gespeichert. Der Saldo wurde neu berechnet.", "ok")
         return redirect(url_for("main.entry_detail", eid=e.id))
@@ -224,6 +225,7 @@ def entry_edit(eid):
 @login_required
 def entry_delete(eid):
     e = own_entry(eid)
+    paycash.drop_entry(e)
     Session.delete(e)
     Session.commit()
     flash("Eintrag gelöscht.", "ok")
@@ -295,9 +297,12 @@ def payment_new(eid):
         except ValueError as exc:
             flash(str(exc), "error")
             return render_template("payment_form.html", e=e, f=request.form, edit=False, pid=None), 400
-        e.payments.append(Payment(**vals))
+        p = Payment(**vals)
+        e.payments.append(p)
+        Session.flush()
+        in_cash = paycash.sync(p, e)
         Session.commit()
-        flash("Tilgung gespeichert.", "ok")
+        flash("Tilgung gespeichert." + (" Im Cashflow als Einnahme erfasst." if in_cash else ""), "ok")
         return redirect(url_for("main.entry_detail", eid=e.id))
     r = svc.evaluate(e)
     f = {"kind": "money", "paid_on": util.fmt_date(today_berlin()), "order": "surcharge_first",
@@ -317,6 +322,8 @@ def payment_edit(pid):
             return render_template("payment_form.html", e=e, f=request.form, edit=True, pid=p.id, r=svc.evaluate(e)), 400
         for k, v in vals.items():
             setattr(p, k, v)
+        Session.flush()
+        paycash.sync(p, e)
         Session.commit()
         flash("Tilgung geändert. Der Saldo wurde neu berechnet.", "ok")
         return redirect(url_for("main.entry_detail", eid=e.id))
@@ -329,6 +336,7 @@ def payment_edit(pid):
 @login_required
 def payment_delete(pid):
     p, e = own_payment(pid)
+    paycash.drop(p.id)
     e.payments.remove(p)
     Session.commit()
     flash("Tilgung gelöscht. Der Saldo wurde neu berechnet.", "ok")
