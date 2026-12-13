@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import URL
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import appsettings as S, inventory, migrations, util
+from . import appsettings as S, audit, inventory, migrations, util
 from .db import Session
 from .models import Contact, Entry, Payment, User, WeekOverride
 from .security import csrf_token, hash_password, verify_csrf
@@ -72,7 +72,8 @@ def create_app(config=None):
     engine = create_engine(_db_url(cfg), pool_pre_ping=True)
     _wait_for_db(engine, int(cfg("DB_RETRIES", "60")), float(cfg("DB_RETRY_DELAY", "2")))
     migrations.run(engine)
-    inventory.ensure_schema(engine)   
+    inventory.ensure_schema(engine)
+    audit.ensure_schema(engine)
     Session.remove()
     Session.configure(bind=engine)
     _seed_admin(cfg)
@@ -86,7 +87,7 @@ def create_app(config=None):
     from .auth import bp as auth_bp
     from .main import bp as main_bp
     from .admin import bp as admin_bp
-    for b in (auth_bp, main_bp, admin_bp, inventory.bp):
+    for b in (auth_bp, main_bp, admin_bp, inventory.bp, audit.bp):
         app.register_blueprint(b)
 
     @app.before_request

@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% block title %}Protokoll{% endblock %}
+{% block content %}
+<h1>Protokoll</h1>
+<p class="muted">{{ 'Alle Änderungen im System.' if me.is_admin else 'Alle Änderungen an deinen Daten.' }} Einträge können nicht geändert oder gelöscht werden. Zeiten in Berliner Zeit.</p>
+<form method="get" class="card form">
+  <div class="grid2">
+    <label>Objekt
+      <select name="objekt"><option value="">Alle</option>
+        {% for k, v in TABLES.items() %}<option value="{{ k }}" {{ 'selected' if f_table == k }}>{{ v }}</option>{% endfor %}
+      </select></label>
+    <label>Aktion
+      <select name="aktion"><option value="">Alle</option>
+        {% for k, v in ACTIONS.items() %}<option value="{{ k }}" {{ 'selected' if f_action == k }}>{{ v }}</option>{% endfor %}
+      </select></label>
+    {% if me.is_admin %}<label>Benutzer<input name="benutzer" value="{{ f_who }}" maxlength="64"></label>{% endif %}
+  </div>
+  <div class="row"><button class="btn">Filtern</button><a class="btn ghost" href="{{ url_for('audit.index') }}">Zurücksetzen</a></div>
+</form>
+
+<div class="card">
+  {% if items %}
+  <div class="tablewrap"><table><thead><tr><th>Zeit</th><th>Benutzer</th><th>Aktion</th><th>Objekt</th><th>Details</th><th>Herkunft</th></tr></thead><tbody>
+  {% for r, ch in items %}
+  <tr>
+    <td>{{ r.created_at|dtime }}</td>
+    <td>{{ r.actor_name or 'System' }}</td>
+    <td>{{ ACTIONS.get(r.action, r.action) }}</td>
+    <td>{{ TABLES.get(r.table_name, r.table_name) }}{% if r.object_id %} #{{ r.object_id }}{% endif %}</td>
+    <td>{% for k, v in ch.items() %}<div><strong>{{ k }}</strong>:
+      {% if r.action == 'update' %}{{ v[0] if v[0] is not none else '–' }} → {{ v[1] if v[1] is not none else '–' }}{% else %}{{ v }}{% endif %}</div>{% endfor %}</td>
+    <td><small class="muted">{{ r.ip or '' }}<br>{{ r.method or '' }} {{ r.path or '' }}<br>{{ (r.user_agent or '')[:60] }}</small></td>
+  </tr>{% endfor %}</tbody></table></div>
+  <div class="row">
+    {% if page > 1 %}<a class="btn ghost" href="{{ url_for('audit.index', seite=page - 1, objekt=f_table, aktion=f_action, benutzer=f_who or None) }}">← Neuere</a>{% endif %}
+    {% if more %}<a class="btn ghost" href="{{ url_for('audit.index', seite=page + 1, objekt=f_table, aktion=f_action, benutzer=f_who or None) }}">Ältere →</a>{% endif %}
+  </div>
+  {% else %}<div class="empty">Keine Einträge.</div>{% endif %}
+</div>
+{% endblock %}
