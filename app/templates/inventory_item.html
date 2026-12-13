@@ -2,8 +2,7 @@
 {% block content %}
 <h1>{{ it.name }}</h1>
 <div class="card">
-  <p><strong>{{ it.quantity.normalize() }} {{ it.unit }}</strong>{% if it.low %} ⚠ unter Mindestbestand ({{ it.min_quantity.normalize() }}){% endif %}</p>
-  <p>{% if it.sku %}SKU: {{ it.sku }} · {% endif %}{% if it.location %}Lagerort: {{ it.location }}{% endif %}</p>
+  <p><strong>{{ it.quantity|qty }} {{ it.unit }}</strong>{% if it.low %} ⚠ unter Mindestbestand ({{ it.min_quantity|qty }}){% endif %}</p>
   {% if it.note %}<p>{{ it.note }}</p>{% endif %}
   <form method="post" action="{{ url_for('inventory.adjust', iid=it.id) }}" class="row">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -25,7 +24,7 @@
 <table>
   <tr><th>Zeit</th><th>Änderung</th><th>Grund</th></tr>
   {% for m in it.movements %}
-  <tr><td>{{ m.created_at.strftime('%d.%m.%Y %H:%M') }}</td><td>{{ '%+g'|format(m.delta) }}</td><td>{{ m.reason or '' }}</td></tr>
+  <tr><td>{{ m.created_at.strftime('%d.%m.%Y %H:%M') }}</td><td>{{ m.delta|dqty }}</td><td>{{ m.reason or '' }}</td></tr>
   {% endfor %}
 </table>
 </div>
