@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import URL
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import appsettings as S, audit, inventory, migrations, util
+from . import appsettings as S, audit, inventory, migrations, paycash, util
 from .db import Session
 from .models import Contact, Entry, Payment, User, WeekOverride
 from .security import csrf_token, hash_password, verify_csrf
@@ -74,6 +74,7 @@ def create_app(config=None):
     migrations.run(engine)
     inventory.ensure_schema(engine)
     audit.ensure_schema(engine)
+    paycash.ensure_schema(engine)
     Session.remove()
     Session.configure(bind=engine)
     _seed_admin(cfg)

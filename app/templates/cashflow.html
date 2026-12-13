@@ -45,9 +45,10 @@
 <tr><td>{{ r.occurred_on|ddate }}</td><td>{{ DIRS[r.direction] }}</td><td>{{ r.contact.display if r.contact else '–' }}</td>
 <td class="num">{{ (r.pieces|quantity ~ 'g') if r.pieces is not none else '–' }}</td>
 <td class="num"><strong class="{{ 'pos' if r.direction == 'in' else 'neg' }}">{{ '+' if r.direction == 'in' else '−' }}{{ r.amount_cents|eur }}</strong></td>
-<td class="row"><a class="btn small ghost" href="{{ url_for('v2.cash_edit', eid=r.id) }}">Bearbeiten</a>
+{% set src = from_payment.get(r.id) %}
+<td class="row">{% if src %}<span class="tag">aus Tilgung</span> <a class="btn small ghost" href="{{ url_for('main.entry_detail', eid=src) }}">Zur Leihe</a>{% else %}<a class="btn small ghost" href="{{ url_for('v2.cash_edit', eid=r.id) }}">Bearbeiten</a>
 <form method="post" action="{{ url_for('v2.cash_delete', eid=r.id) }}" class="inline" data-confirm="Eintrag löschen?">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small danger">Löschen</button></form></td></tr>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn small danger">Löschen</button></form>{% endif %}</td></tr>
 {% endfor %}</tbody></table></div>
 {% else %}<div class="empty">Keine Einträge in diesem Zeitraum.</div>{% endif %}
 {% endblock %}

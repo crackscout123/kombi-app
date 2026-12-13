@@ -6,7 +6,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from sqlalchemy import select
 
 from . import appsettings as S
-from . import inventory
+from . import inventory, paycash
 from . import services as svc
 from .db import Session
 from .models import CashEntry, Contact
@@ -159,6 +159,15 @@ def _own_cash(eid):
     return e
 
 
+def _from_payment(e):
+    """Wenn der Cashflow-Eintrag aus einer Tilgung stammt: Flash + Redirect zur Leihe, sonst None."""
+    src = paycash.source_map([e.id]).get(e.id)
+    if src is None:
+        return None
+    flash("Dieser Eintrag stammt aus einer Tilgung und kann nur dort geändert oder gelöscht werden.", "error")
+    return redirect(url_for("main.entry_detail", eid=src))
+
+
 def parse_cash_form(form):
     errors, d = [], {}
     d["direction"] = form.get("direction")
@@ -276,7 +285,9 @@ def cashflow():
         top = min(10, max(1, int(request.args.get("top", "5"))))
     except ValueError:
         top = 5
-    return render_template("cashflow.html", z=z, top=top, ZEIT=ZEIT, DIRS=DIRS, **cashflow_stats(g.user.id, z, top))
+    stats = cashflow_stats(g.user.id, z, top)
+    return render_template("cashflow.html", z=z, top=top, ZEIT=ZEIT, DIRS=DIRS,
+                           from_payment=paycash.source_map([r.id for r in stats["rows"]]), **stats)
 
 
 @bp.route("/cashflow/new", methods=["GET", "POST"])
@@ -311,6 +322,9 @@ def cash_new():
 @login_required
 def cash_edit(eid):
     e = _own_cash(eid)
+    blocked = _from_payment(e)
+    if blocked:
+        return blocked
     if request.method == "POST":
         d, errors = parse_cash_form(request.form)
         sid = _stock_id(request.form, d.get("direction"))
@@ -346,6 +360,9 @@ def cash_edit(eid):
 @login_required
 def cash_delete(eid):
     e = _own_cash(eid)
+    blocked = _from_payment(e)
+    if blocked:
+        return blocked
     inventory.unlink(e.id)
     Session.delete(e)
     Session.commit()
