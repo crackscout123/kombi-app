@@ -174,17 +174,6 @@ def parse_cash_form(form):
     except ValueError as exc:
         errors.append(str(exc))
     d["note"] = (form.get("note") or "").strip()[:200] or None
-<<<<<<< Updated upstream
-    raw = (form.get("pieces") or "").strip().lower().rstrip("g").strip().replace(",", ".")
-    d["pieces"] = None
-    if raw:
-        try:
-            d["pieces"] = int(round(float(raw)))
-            if d["pieces"] < 0:
-                raise ValueError
-        except ValueError:
-            errors.append("Ungültige Menge.")
-=======
     raw = (form.get("pieces") or "").strip().lower().rstrip("g").strip()
     d["pieces"] = None
     if raw:
@@ -192,7 +181,6 @@ def parse_cash_form(form):
             d["pieces"] = parse_quantity(raw, lo=Decimal("0"), label="Menge")
         except ValueError as exc:
             errors.append(str(exc))
->>>>>>> Stashed changes
     cid = form.get("contact_id", type=int)
     d["contact_id"] = None
     if cid:
@@ -313,12 +301,8 @@ def cash_edit(eid):
     cents = e.amount_cents
     f = {"direction": e.direction, "occurred_on": e.occurred_on.isoformat(),
          "amount": f"{cents // 100},{cents % 100:02d}", "note": e.note or "",
-<<<<<<< Updated upstream
-         "contact_id": e.contact_id or "", "pieces": e.pieces if e.pieces is not None else ""}
-=======
          "contact_id": e.contact_id or "",
          "pieces": fmt_quantity(e.pieces) if e.pieces is not None else ""}
->>>>>>> Stashed changes
     return render_template("cashflow_form.html", f=f, edit=True, DIRS=DIRS, contacts=_contacts())
 
 
