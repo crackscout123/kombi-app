@@ -129,11 +129,7 @@ class CashEntry(Base):
     contact_id: Mapped[Optional[int]] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True, index=True)
     direction: Mapped[str] = mapped_column(String(3))  # in (Einnahme) | out (Ausgabe)
     amount_cents: Mapped[int] = mapped_column(BIG)
-<<<<<<< Updated upstream
-    pieces: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-=======
     pieces: Mapped[Optional[Decimal]] = mapped_column(QuantityType(), nullable=True)
->>>>>>> Stashed changes
     occurred_on: Mapped[date] = mapped_column(Date, index=True)
     note: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)  # optional: wo / wie
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
