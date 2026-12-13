@@ -80,6 +80,7 @@ class Entry(Base):
     title: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     loan_date: Mapped[date] = mapped_column(Date)
+    due_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)  # optional, rein informativ (kein Einfluss auf Saldo/Deckel)
     principal_cents: Mapped[int] = mapped_column(BIG)
     quantity: Mapped[Optional[Decimal]] = mapped_column(QuantityType(), nullable=True)
     rate_cents: Mapped[int] = mapped_column(BIG, default=0)

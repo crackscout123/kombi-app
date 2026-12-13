@@ -21,6 +21,7 @@
   <dl>
     <dt>Richtung</dt><dd>{{ DIRECTIONS[e.direction] }}</dd>
     <dt>Leihdatum</dt><dd>{{ e.loan_date|ddate }} (Tag {{ r.days }}, {{ r.weeks }} Woche{{ 'n' if r.weeks != 1 }} angerechnet{% if r.weeks_counted != r.weeks %}, begrenzt auf {{ r.weeks_counted }}{% endif %})</dd>
+    {% if e.due_date %}<dt>Fällig am</dt><dd>{{ e.due_date|ddate }}{% if today and e.due_date < today and r.status != 'done' %} – <strong>überfällig</strong>{% endif %}</dd>{% endif %}
     <dt>Wochensatz</dt><dd>{{ e.rate_cents|eur }}{% if e.overrides %} (mit {{ e.overrides|length }} Überschreibung{{ 'en' if e.overrides|length != 1 }}){% endif %}</dd>
     <dt>Deckel</dt><dd>{% if e.cap_type == 'amount' %}max. {{ e.cap_value|eur }} Aufpreis{% elif e.cap_type == 'weeks' %}max. {{ e.cap_value }} Wochen{% else %}keiner{% endif %}{% if r.cap_reached %} – <strong>erreicht</strong>{% endif %}</dd>
     {% if e.category == 'item' %}<dt>Wert</dt><dd>{{ e.principal_cents|eur }} gesamt · {{ (e.principal_cents // e.quantity)|eur }} pro Stück{% if e.principal_cents % e.quantity %} (gerundet){% endif %} · zurück: {{ r.returned_units|quantity }}g von {{ e.quantity|quantity }}g</dd>{% endif %}

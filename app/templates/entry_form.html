@@ -4,23 +4,27 @@
 <form method="post" id="entry-form" class="card form" data-preview="{{ url_for('main.entry_preview') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="confirm_max" value="{{ confirm_stage|default(0) }}">
+  {% if not edit %}<input type="hidden" name="category" value="money">{% endif %}
   <div class="grid2">
     <label>Richtung
       <select name="direction">
         <option value="give" {{ 'selected' if f.get('direction') == 'give' }}>Ich gebe Kombi (Forderung)</option>
         <option value="take" {{ 'selected' if f.get('direction') == 'take' }}>Ich nehme Kombi (Verbindlichkeit)</option>
       </select></label>
+    {% if edit %}
     <label>Kategorie
       <select name="category">
         <option value="money" {{ 'selected' if f.get('category') != 'item' }}>Geld</option>
         <option value="item" {{ 'selected' if f.get('category') == 'item' }}>Gerät/Objekt (Menge in g)</option>
       </select></label>
+    {% endif %}
     <label>Kontakt
       <select name="contact_id" required>
         <option value="">– wählen –</option>
         {% for c in contacts %}<option value="{{ c.id }}" {{ 'selected' if f.get('contact_id')|string == c.id|string }}>{{ c.display }}</option>{% endfor %}
       </select></label>
-    <label>Leihdatum (TT.MM.JJJJ)<input type="date" name="loan_date" value="{{ f.get('loan_date', '') }}" required placeholder="TT.MM.JJJJ" inputmode="numeric"></label>
+    <label>Leihdatum<input type="date" name="loan_date" value="{{ f.get('loan_date', '') }}" required></label>
+    <label>Fällig am (optional)<input type="date" name="due_date" value="{{ f.get('due_date', '') }}"></label>
     <label class="only-item">Objekt (z. B. Ladekabel)<input name="title" maxlength="120" value="{{ f.get('title', '') }}"></label>
     <label class="only-item">Menge in g (bis 3 Nachkommastellen)<input name="quantity" inputmode="decimal" value="{{ f.get('quantity', '') }}"></label>
     <label><span class="only-money">Betrag in EUR</span><span class="only-item">Wiederbeschaffungswert gesamt in EUR</span>

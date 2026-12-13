@@ -61,11 +61,19 @@ def m0006_cashflow_fractional_pieces(conn):
     conn.execute(text("UPDATE cash_entries SET pieces = pieces * 1000 WHERE pieces IS NOT NULL"))
 
 
+def m0007_entry_due_date(conn):
+    """Leihgaben: optionales Fälligkeitsdatum (rein informativ, kein Einfluss auf Saldo/Deckel)."""
+    cols = {c["name"] for c in inspect(conn).get_columns("entries")}
+    if "due_date" not in cols:
+        conn.execute(text("ALTER TABLE entries ADD COLUMN due_date DATE"))
+
+
 MIGRATIONS = [("0001_baseline", m0001_baseline), ("0002_v2", m0002_v2),
               ("0003_cashflow_personal", m0003_cashflow_personal),
               ("0004_cash_contact", m0004_cash_contact),
               ("0005_fractional_quantities", m0005_fractional_quantities),
-              ("0006_cashflow_fractional_pieces", m0006_cashflow_fractional_pieces)]
+              ("0006_cashflow_fractional_pieces", m0006_cashflow_fractional_pieces),
+              ("0007_entry_due_date", m0007_entry_due_date)]
 
 
 def run(engine):
