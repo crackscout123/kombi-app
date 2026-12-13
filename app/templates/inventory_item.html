@@ -11,6 +11,7 @@
     <input name="reason" placeholder="Grund (optional)" maxlength="200">
     <button class="btn">Buchen</button>
   </form>
+  </br>
   <div class="row">
     <a class="btn ghost" href="{{ url_for('inventory.edit', iid=it.id) }}">Bearbeiten</a>
     <form method="post" action="{{ url_for('inventory.delete', iid=it.id) }}" class="inline" onsubmit="return confirm('Artikel löschen?')">
