@@ -135,7 +135,9 @@ def create_app(config=None):
     @app.context_processor
     def inject():
         from .v2 import max_kombi
+        # accent_v: Farbe als Query-Parameter an /theme.css -> neue Farbe = neue URL (CDN/Browser-Cache umgehen)
         return {"app_name": S.get("app_name"), "csrf_token": csrf_token, "me": g.get("user"), "max_kombi": max_kombi,
+                "accent_v": (S.get("accent_color") or "").lstrip("#"),
                 "loan_stock_items": lambda: inventory.items_for(g.user.id) if g.get("user") else []}
 
     app.add_template_filter(util.fmt_eur, "eur")
