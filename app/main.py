@@ -98,7 +98,7 @@ def rate_inputs(form):
     return rate, parse_overrides(form.get("overrides", "")), ct, cv
 
 
-def parse_entry_form(form):
+def parse_entry_form(form, force_category=None):
     errors, d = [], {}
 
     def attempt(fn, *a, **kw):
@@ -110,7 +110,7 @@ def parse_entry_form(form):
     d["direction"] = form.get("direction")
     if d["direction"] not in DIRECTIONS:
         errors.append("Bitte eine Richtung wählen.")
-    d["category"] = form.get("category")
+    d["category"] = force_category or form.get("category")
     if d["category"] not in ("money", "item"):
         errors.append("Bitte eine Kategorie wählen.")
     cid = attempt(parse_int, form.get("contact_id"), 1, 10 ** 12, "Kontakt")
@@ -120,6 +120,12 @@ def parse_entry_form(form):
     else:
         d["contact_id"] = c.id
     d["loan_date"] = attempt(parse_date, form.get("loan_date"))
+    d["due_date"] = None
+    raw_due = (form.get("due_date") or "").strip()
+    if raw_due:
+        d["due_date"] = attempt(parse_date, raw_due)
+        if d["due_date"] and d["loan_date"] and d["due_date"] < d["loan_date"]:
+            errors.append("Das Fälligkeitsdatum darf nicht vor dem Leihdatum liegen.")
     d["note"] = (form.get("note") or "").strip()[:2000] or None
     d["title"] = (form.get("title") or "").strip()[:120] or None
     d["quantity"] = None
@@ -139,8 +145,8 @@ def parse_entry_form(form):
 
 
 def apply_entry(e, d):
-    for k in ("direction", "category", "contact_id", "loan_date", "note", "title", "quantity", "principal_cents",
-              "rate_cents", "cap_type", "cap_value", "exclude_from_total"):
+    for k in ("direction", "category", "contact_id", "loan_date", "due_date", "note", "title", "quantity",
+              "principal_cents", "rate_cents", "cap_type", "cap_value", "exclude_from_total"):
         setattr(e, k, d[k])
     if e.category == "money":
         e.quantity = None
@@ -153,7 +159,8 @@ def apply_entry(e, d):
 def form_values_from_entry(e):
     ov = "\n".join(f"{o.week_no}={util.fmt_eur(o.rate_cents)[:-2]}" for o in sorted(e.overrides, key=lambda o: o.week_no))
     return {"direction": e.direction, "category": e.category, "contact_id": e.contact_id,
-            "loan_date": util.fmt_date(e.loan_date), "title": e.title or "",
+            "loan_date": e.loan_date.isoformat(), "due_date": e.due_date.isoformat() if e.due_date else "",
+            "title": e.title or "",
             "quantity": fmt_quantity(e.quantity) if e.quantity else "",
             "amount": util.fmt_eur(e.principal_cents)[:-2], "note": e.note or "",
             "rate": util.fmt_eur(e.rate_cents)[:-2], "cap_type": e.cap_type,
@@ -170,7 +177,7 @@ def _contacts():
 def entry_new():
     contacts = _contacts()
     if request.method == "POST":
-        d, errors = parse_entry_form(request.form)
+        d, errors = parse_entry_form(request.form, force_category="money")
         if errors:
             for m in errors:
                 flash(m, "error")
@@ -184,7 +191,8 @@ def entry_new():
     if not contacts:
         flash("Lege zuerst einen Kontakt an.", "error")
         return redirect(url_for("main.contact_new"))
-    f = {"direction": request.args.get("richtung", "give"), "category": "money", "loan_date": util.fmt_date(today_berlin()),
+    f = {"direction": request.args.get("richtung", "give"), "category": "money",
+         "loan_date": today_berlin().isoformat(),
          "rate": "0,00", "cap_type": "none", "contact_id": request.args.get("kontakt", "")}
     return render_template("entry_form.html", f=f, contacts=contacts, edit=False)
 
@@ -227,7 +235,7 @@ def entry_context(e):
     r = eng.compute(ei, pays, today_berlin())
     weeks = min(r.weeks, 104)
     return {"e": e, "r": r, "schedule": eng.schedule(ei, weeks), "sched_truncated": r.weeks > 104,
-            "STATUS": STATUS, "DIRECTIONS": DIRECTIONS}
+            "STATUS": STATUS, "DIRECTIONS": DIRECTIONS, "today": today_berlin()}
 
 
 @bp.get("/entries/<int:eid>")
