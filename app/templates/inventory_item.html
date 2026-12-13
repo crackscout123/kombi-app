@@ -3,6 +3,7 @@
 <h1>{{ it.name }}</h1>
 <div class="card">
   <p><strong>{{ it.quantity|qty }} {{ it.unit }}</strong>{% if it.low %} ⚠ unter Mindestbestand ({{ it.min_quantity|qty }}){% endif %}</p>
+  <p>Bei zu wenig Bestand: {{ 'Verkauf wird blockiert' if it.block_on_shortage else 'nur Warnung' }}</p>
   {% if it.note %}<p>{{ it.note }}</p>{% endif %}
   <form method="post" action="{{ url_for('inventory.adjust', iid=it.id) }}" class="row">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -10,6 +11,7 @@
     <input name="reason" placeholder="Grund (optional)" maxlength="200">
     <button class="btn">Buchen</button>
   </form>
+  </br>
   <div class="row">
     <a class="btn ghost" href="{{ url_for('inventory.edit', iid=it.id) }}">Bearbeiten</a>
     <form method="post" action="{{ url_for('inventory.delete', iid=it.id) }}" class="inline" onsubmit="return confirm('Artikel löschen?')">

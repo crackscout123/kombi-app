@@ -4,9 +4,10 @@
 <form method="post" class="card form narrow">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Name<input name="name" required maxlength="120" value="{{ f.get('name', '') }}"></label>
-  <label>Einheit<input name="unit" maxlength="16" value="{{ f.get('unit', 'Stk') }}"></label>
+  <label>Einheit<input name="unit" maxlength="16" value="{{ f.get('unit', 'g') }}"></label>
   <label>Bestand<input name="quantity" inputmode="decimal" value="{{ f.get('quantity', '0') }}"></label>
   <label>Mindestbestand (0 = aus)<input name="min_quantity" inputmode="decimal" value="{{ f.get('min_quantity', '0') }}"></label>
+  <label><input type="checkbox" name="block_on_shortage" value="1" {{ 'checked' if f.get('block_on_shortage') }}> Verkauf blockieren, wenn der Bestand nicht reicht (sonst nur Warnung)</label>
   <label>Notiz<input name="note" maxlength="500" value="{{ f.get('note', '') }}"></label>
   <div class="row"><button class="btn">Speichern</button>
     <a class="btn ghost" href="{{ url_for('inventory.index') }}">Abbrechen</a></div>

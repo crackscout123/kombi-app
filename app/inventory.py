@@ -1,17 +1,21 @@
 """Inventar/Bestand: eigenständiges Modul (eigene Tabellen, eigener Blueprint).
 
-Einbindung (2 Zeilen in app/__init__.py):
+Einbindung (in app/__init__.py):
     nach migrations.run(engine):  inventory.ensure_schema(engine)
     bei den Blueprints:           app.register_blueprint(inventory.bp)
+
+Cashflow-Anbindung: Tabelle stock_links (ein Cashflow-Eintrag <-> eine Bestandsbuchung).
+Einnahme bucht Menge vom Bestand ab, Ausgabe (nur wenn gewünscht) bucht sie zu. Mengen sind in g.
 """
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, String, select
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Numeric, String, inspect, select, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base, Session
+from .models import CashEntry  # noqa: F401  (Tabelle cash_entries für den ForeignKey)
 from .security import login_required
 
 bp = Blueprint("inventory", __name__, url_prefix="/inventory")
@@ -39,9 +43,10 @@ class StockItem(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(120))
-    unit: Mapped[str] = mapped_column(String(16), default="Stk")
+    unit: Mapped[str] = mapped_column(String(16), default="g")
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), default=Decimal("0"))
     min_quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), default=Decimal("0"))
+    block_on_shortage: Mapped[bool] = mapped_column(Boolean, default=False)
     note: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
     movements = relationship("StockMovement", cascade="all, delete-orphan", order_by="StockMovement.id.desc()")
@@ -60,10 +65,79 @@ class StockMovement(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
+class StockLink(Base):
+    """Verknüpfung Cashflow-Eintrag -> Bestandsbuchung (delta = tatsächlich gebuchte Änderung)."""
+    __tablename__ = "stock_links"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    cash_entry_id: Mapped[int] = mapped_column(ForeignKey("cash_entries.id", ondelete="CASCADE"), unique=True, index=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("stock_items.id", ondelete="CASCADE"), index=True)
+    delta: Mapped[Decimal] = mapped_column(Numeric(14, 3))
+
+
 def ensure_schema(engine):
-    Base.metadata.create_all(engine, tables=[StockItem.__table__, StockMovement.__table__])
+    Base.metadata.create_all(engine, tables=[StockItem.__table__, StockMovement.__table__, StockLink.__table__])
+    with engine.begin() as conn:
+        cols = {c["name"] for c in inspect(conn).get_columns("stock_items")}
+        if "block_on_shortage" not in cols:
+            false = "FALSE" if conn.dialect.name == "postgresql" else "0"
+            conn.execute(text(f"ALTER TABLE stock_items ADD COLUMN block_on_shortage BOOLEAN NOT NULL DEFAULT {false}"))
 
 
+# ---------------------------------------------------------------- Cashflow-Anbindung
+def items_for(user_id):
+    return Session.scalars(select(StockItem).where(StockItem.user_id == user_id).order_by(StockItem.name)).all()
+
+
+def link_of(entry_id):
+    return Session.scalar(select(StockLink).where(StockLink.cash_entry_id == entry_id))
+
+
+def check_cash(user_id, item_id, direction, pieces, entry_id=None):
+    """Prüft eine geplante Buchung. Gibt (fehler, warnung) zurück."""
+    it = Session.get(StockItem, item_id)
+    if not it or it.user_id != user_id:
+        return "Ungültiger Artikel.", None
+    if not pieces or pieces <= 0:
+        return "Für die Bestandsbuchung wird eine Menge größer als 0 benötigt.", None
+    if direction == "in":
+        avail = it.quantity
+        old = link_of(entry_id) if entry_id else None
+        if old and old.item_id == it.id:
+            avail -= old.delta  # bisherige Buchung dieses Eintrags würde zurückgebucht
+        if pieces > avail:
+            msg = f"Bestand von {it.name} reicht nicht: {qty(avail)} {it.unit} vorhanden, {qty(pieces)} {it.unit} benötigt."
+            return (msg, None) if it.block_on_shortage else (None, msg)
+    return None, None
+
+
+def unlink(entry_id):
+    """Bucht eine bestehende Verknüpfung zurück und entfernt sie."""
+    old = link_of(entry_id)
+    if not old:
+        return
+    it = Session.get(StockItem, old.item_id)
+    if it:
+        it.quantity -= old.delta
+        Session.add(StockMovement(item_id=it.id, delta=-old.delta, reason=f"Storno Cashflow #{entry_id}"))
+    Session.delete(old)
+    Session.flush()
+
+
+def sync_cash(entry, item_id):
+    """Stellt die Bestandsbuchung für einen Cashflow-Eintrag her (alte zurückbuchen, neue buchen)."""
+    unlink(entry.id)
+    if not item_id:
+        return
+    it = Session.get(StockItem, item_id)
+    sale = entry.direction == "in"
+    delta = -entry.pieces if sale else entry.pieces
+    it.quantity += delta
+    Session.add(StockMovement(item_id=it.id, delta=delta,
+                              reason=f"Cashflow #{entry.id} ({'Verkauf' if sale else 'Wareneingang'})"))
+    Session.add(StockLink(cash_entry_id=entry.id, item_id=it.id, delta=delta))
+
+
+# ---------------------------------------------------------------- Inventar-Seiten
 def _dec(raw, label, allow_negative=False):
     try:
         v = Decimal((raw or "0").strip().replace(",", ".") or "0").quantize(Q)
@@ -86,8 +160,9 @@ def _parse(form):
     d["name"] = (form.get("name") or "").strip()[:120]
     if not d["name"]:
         errors.append("Name fehlt.")
-    d["unit"] = (form.get("unit") or "Stk").strip()[:16] or "Stk"
+    d["unit"] = (form.get("unit") or "g").strip()[:16] or "g"
     d["note"] = (form.get("note") or "").strip()[:500] or None
+    d["block_on_shortage"] = bool(form.get("block_on_shortage"))
     for key, label in (("quantity", "Bestand"), ("min_quantity", "Mindestbestand")):
         try:
             d[key] = _dec(form.get(key), label)
@@ -126,7 +201,7 @@ def new():
         Session.commit()
         flash("Artikel angelegt.", "ok")
         return redirect(url_for("inventory.detail", iid=it.id))
-    return render_template("inventory_form.html", f={"unit": "Stk"}, edit=False)
+    return render_template("inventory_form.html", f={"unit": "g"}, edit=False)
 
 
 @bp.get("/<int:iid>")
@@ -156,6 +231,7 @@ def edit(iid):
         return redirect(url_for("inventory.detail", iid=it.id))
     f = {k: getattr(it, k) or "" for k in ("name", "unit", "note")}
     f["quantity"], f["min_quantity"] = qty(it.quantity), qty(it.min_quantity)
+    f["block_on_shortage"] = "1" if it.block_on_shortage else ""
     return render_template("inventory_form.html", f=f, edit=True, it=it)
 
 

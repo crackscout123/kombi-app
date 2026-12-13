@@ -6,6 +6,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from sqlalchemy import select
 
 from . import appsettings as S
+from . import inventory
 from . import services as svc
 from .db import Session
 from .models import CashEntry, Contact
@@ -192,6 +193,20 @@ def parse_cash_form(form):
     return d, errors
 
 
+def _stock_id(form, direction):
+    """Gewählter Bestandsartikel; bei Ausgabe nur mit gesetztem Haken."""
+    sid = form.get("stock_item_id", type=int)
+    if not sid:
+        return None
+    if direction == "out" and not form.get("stock_link"):
+        return None
+    return sid
+
+
+def _form_ctx():
+    return dict(DIRS=DIRS, contacts=_contacts(), stock_items=inventory.items_for(g.user.id))
+
+
 def _range(z, today):
     if z == "tag":
         y = today - timedelta(days=1)
@@ -269,17 +284,27 @@ def cashflow():
 def cash_new():
     if request.method == "POST":
         d, errors = parse_cash_form(request.form)
+        sid = _stock_id(request.form, d.get("direction"))
+        warn = None
+        if sid and not errors:
+            err, warn = inventory.check_cash(g.user.id, sid, d["direction"], d["pieces"])
+            if err:
+                errors.append(err)
         if errors:
             for m in errors:
                 flash(m, "error")
-            return render_template("cashflow_form.html", f=request.form, edit=False, DIRS=DIRS,
-                                   contacts=_contacts()), 400
-        Session.add(CashEntry(user_id=g.user.id, **d))
+            return render_template("cashflow_form.html", f=request.form, edit=False, **_form_ctx()), 400
+        e = CashEntry(user_id=g.user.id, **d)
+        Session.add(e)
+        Session.flush()
+        inventory.sync_cash(e, sid)
         Session.commit()
+        if warn:
+            flash(warn, "warn")
         flash("Eintrag gespeichert.", "ok")
         return redirect(url_for("v2.cashflow"))
     f = {"direction": request.args.get("typ", "out"), "occurred_on": today_berlin().isoformat()}
-    return render_template("cashflow_form.html", f=f, edit=False, DIRS=DIRS, contacts=_contacts())
+    return render_template("cashflow_form.html", f=f, edit=False, **_form_ctx())
 
 
 @bp.route("/cashflow/<int:eid>/edit", methods=["GET", "POST"])
@@ -288,28 +313,41 @@ def cash_edit(eid):
     e = _own_cash(eid)
     if request.method == "POST":
         d, errors = parse_cash_form(request.form)
+        sid = _stock_id(request.form, d.get("direction"))
+        warn = None
+        if sid and not errors:
+            err, warn = inventory.check_cash(g.user.id, sid, d["direction"], d["pieces"], entry_id=e.id)
+            if err:
+                errors.append(err)
         if errors:
             for m in errors:
                 flash(m, "error")
-            return render_template("cashflow_form.html", f=request.form, edit=True, DIRS=DIRS,
-                                   contacts=_contacts()), 400
+            return render_template("cashflow_form.html", f=request.form, edit=True, **_form_ctx()), 400
         for k, v in d.items():
             setattr(e, k, v)
+        Session.flush()
+        inventory.sync_cash(e, sid)
         Session.commit()
+        if warn:
+            flash(warn, "warn")
         flash("Eintrag gespeichert.", "ok")
         return redirect(url_for("v2.cashflow"))
     cents = e.amount_cents
+    link = inventory.link_of(e.id)
     f = {"direction": e.direction, "occurred_on": e.occurred_on.isoformat(),
          "amount": f"{cents // 100},{cents % 100:02d}", "note": e.note or "",
          "contact_id": e.contact_id or "",
-         "pieces": fmt_quantity(e.pieces) if e.pieces is not None else ""}
-    return render_template("cashflow_form.html", f=f, edit=True, DIRS=DIRS, contacts=_contacts())
+         "pieces": fmt_quantity(e.pieces) if e.pieces is not None else "",
+         "stock_item_id": link.item_id if link else "", "stock_link": "1" if link else ""}
+    return render_template("cashflow_form.html", f=f, edit=True, **_form_ctx())
 
 
 @bp.post("/cashflow/<int:eid>/delete")
 @login_required
 def cash_delete(eid):
-    Session.delete(_own_cash(eid))
+    e = _own_cash(eid)
+    inventory.unlink(e.id)
+    Session.delete(e)
     Session.commit()
     flash("Eintrag gelöscht.", "ok")
     return redirect(url_for("v2.cashflow"))
