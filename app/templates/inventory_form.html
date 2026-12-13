@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Inventar{% endblock %}
+{% block content %}
+<h1>{{ 'Artikel bearbeiten' if edit else 'Neuer Artikel' }}</h1>
+<form method="post" class="card form narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Name<input name="name" required maxlength="120" value="{{ f.get('name', '') }}"></label>
+  <label>SKU / Nummer<input name="sku" maxlength="64" value="{{ f.get('sku', '') }}"></label>
+  <label>Einheit<input name="unit" maxlength="16" value="{{ f.get('unit', 'Stk') }}"></label>
+  <label>Bestand<input name="quantity" inputmode="decimal" value="{{ f.get('quantity', '0') }}"></label>
+  <label>Mindestbestand (0 = aus)<input name="min_quantity" inputmode="decimal" value="{{ f.get('min_quantity', '0') }}"></label>
+  <label>Lagerort<input name="location" maxlength="120" value="{{ f.get('location', '') }}"></label>
+  <label>Notiz<input name="note" maxlength="500" value="{{ f.get('note', '') }}"></label>
+  <div class="row"><button class="btn">Speichern</button>
+    <a class="btn ghost" href="{{ url_for('inventory.index') }}">Abbrechen</a></div>
+</form>
+{% endblock %}
