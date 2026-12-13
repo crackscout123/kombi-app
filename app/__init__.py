@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import URL
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import appsettings as S, audit, inventory, loanstock, migrations, paycash, util
+from . import appsettings as S, audit, device, inventory, loanstock, migrations, paycash, util
 from .db import Session
 from .models import Contact, Entry, Payment, User, WeekOverride
 from .security import csrf_token, hash_password, verify_csrf
@@ -76,6 +76,7 @@ def create_app(config=None):
     audit.ensure_schema(engine)
     paycash.ensure_schema(engine)
     loanstock.ensure_schema(engine)
+    device.ensure_schema(engine)
     Session.remove()
     Session.configure(bind=engine)
     _seed_admin(cfg)
@@ -89,8 +90,11 @@ def create_app(config=None):
     from .auth import bp as auth_bp
     from .main import bp as main_bp
     from .admin import bp as admin_bp
-    for b in (auth_bp, main_bp, admin_bp, inventory.bp, audit.bp):
+    for b in (auth_bp, main_bp, admin_bp, inventory.bp, audit.bp, device.bp, device.admin_bp):
         app.register_blueprint(b)
+
+    # Geräte-Gate zuerst: unbekannte Geräte erreichen weder Login noch App (nur /health, Static, /device/*)
+    app.before_request(device.gate)
 
     @app.before_request
     def load_user():

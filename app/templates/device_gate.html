@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Gerät nicht freigegeben{% endblock %}
+{% block content %}
+<h1>Gerät nicht freigegeben</h1>
+<div class="card form narrow" id="device-ui" data-base="{{ url_for('device.index') }}" data-csrf="{{ csrf_token() }}" data-next="{{ nxt }}" data-approve="0">
+  <p class="muted">Dieser Zugang ist auf vom Admin freigegebene Geräte beschränkt. Es ist keine App, kein VPN und keine DNS-Einstellung nötig – der Browser fragt dein Gerät per Passkey.</p>
+  <button class="btn" id="dev-login" type="button">Mit diesem Gerät anmelden</button>
+  <hr>
+  <label>Gerätename<input id="dev-label" maxlength="80" placeholder="z. B. iPhone von Joe"></label>
+  <button class="btn" id="dev-register" type="button">Dieses Gerät zur Freigabe anfragen</button>
+  <p id="dev-msg" class="muted" role="status"></p>
+</div>
+<script src="{{ url_for('static', filename='device.js') }}" defer></script>
+{% endblock %}
