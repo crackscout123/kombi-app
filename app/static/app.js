@@ -21,6 +21,8 @@
       var item = ef.elements.category.value === 'item';
       ef.querySelectorAll('.only-item').forEach(function (n) { n.hidden = !item; });
       ef.querySelectorAll('.only-money').forEach(function (n) { n.hidden = item; });
+      var give = ef.elements.direction.value === 'give';
+      ef.querySelectorAll('.only-give').forEach(function (n) { n.hidden = !give; });
       var ct = ef.elements.cap_type.value;
       document.getElementById('cap-row').hidden = ct === 'none';
       var p = params(ef);

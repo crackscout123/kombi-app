@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import URL
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import appsettings as S, audit, inventory, migrations, paycash, util
+from . import appsettings as S, audit, inventory, loanstock, migrations, paycash, util
 from .db import Session
 from .models import Contact, Entry, Payment, User, WeekOverride
 from .security import csrf_token, hash_password, verify_csrf
@@ -75,6 +75,7 @@ def create_app(config=None):
     inventory.ensure_schema(engine)
     audit.ensure_schema(engine)
     paycash.ensure_schema(engine)
+    loanstock.ensure_schema(engine)
     Session.remove()
     Session.configure(bind=engine)
     _seed_admin(cfg)
@@ -130,7 +131,8 @@ def create_app(config=None):
     @app.context_processor
     def inject():
         from .v2 import max_kombi
-        return {"app_name": S.get("app_name"), "csrf_token": csrf_token, "me": g.get("user"), "max_kombi": max_kombi}
+        return {"app_name": S.get("app_name"), "csrf_token": csrf_token, "me": g.get("user"), "max_kombi": max_kombi,
+                "loan_stock_items": lambda: inventory.items_for(g.user.id) if g.get("user") else []}
 
     app.add_template_filter(util.fmt_eur, "eur")
     app.add_template_filter(util.fmt_quantity, "quantity")
