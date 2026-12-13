@@ -2,21 +2,21 @@
 {% block content %}
 <h1>Inventar</h1>
 <form method="get" class="row">
-  <input name="q" placeholder="Suchen (Name, SKU, Lagerort)" value="{{ q }}">
+  <input name="q" placeholder="Suchen (Name)" value="{{ q }}">
   <label><input type="checkbox" name="low" value="1" {{ 'checked' if low }}> nur niedrig</label>
   <button class="btn ghost">Filtern</button>
   <a class="btn" href="{{ url_for('inventory.new') }}">Neuer Artikel</a>
 </form>
+<br>
 <div class="card">
 {% if items %}
 <table>
-  <tr><th>Artikel</th><th>SKU</th><th>Lagerort</th><th>Bestand</th><th>Minimum</th></tr>
+  <tr><th>Artikel</th><th>Bestand</th><th>Minimum</th></tr>
   {% for i in items %}
   <tr>
     <td><a href="{{ url_for('inventory.detail', iid=i.id) }}">{{ i.name }}</a></td>
-    <td>{{ i.sku or '' }}</td><td>{{ i.location or '' }}</td>
-    <td>{{ i.quantity.normalize() }} {{ i.unit }}{% if i.low %} ⚠{% endif %}</td>
-    <td>{{ i.min_quantity.normalize() if i.min_quantity else '' }}</td>
+    <td>{{ i.quantity|qty }} {{ i.unit }}{% if i.low %} ⚠{% endif %}</td>
+    <td>{{ i.min_quantity|qty if i.min_quantity else '' }}</td>
   </tr>
   {% endfor %}
 </table>

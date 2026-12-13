@@ -22,16 +22,26 @@ def _now():
     return datetime.now(timezone.utc)
 
 
+@bp.app_template_filter("qty")
+def qty(v):
+    """Decimal ohne Exponent und ohne überflüssige Nullen (100, 2.5)."""
+    return "" if v is None else format(Decimal(v).normalize(), "f")
+
+
+@bp.app_template_filter("dqty")
+def dqty(v):
+    """Wie qty, aber mit Vorzeichen (+5, -2)."""
+    return "" if v is None else format(Decimal(v).normalize(), "+f")
+
+
 class StockItem(Base):
     __tablename__ = "stock_items"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(120))
-    sku: Mapped[str | None] = mapped_column(String(64))
     unit: Mapped[str] = mapped_column(String(16), default="Stk")
     quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), default=Decimal("0"))
     min_quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), default=Decimal("0"))
-    location: Mapped[str | None] = mapped_column(String(120))
     note: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
     movements = relationship("StockMovement", cascade="all, delete-orphan", order_by="StockMovement.id.desc()")
@@ -76,9 +86,7 @@ def _parse(form):
     d["name"] = (form.get("name") or "").strip()[:120]
     if not d["name"]:
         errors.append("Name fehlt.")
-    d["sku"] = (form.get("sku") or "").strip()[:64] or None
     d["unit"] = (form.get("unit") or "Stk").strip()[:16] or "Stk"
-    d["location"] = (form.get("location") or "").strip()[:120] or None
     d["note"] = (form.get("note") or "").strip()[:500] or None
     for key, label in (("quantity", "Bestand"), ("min_quantity", "Mindestbestand")):
         try:
@@ -94,8 +102,7 @@ def index():
     q = (request.args.get("q") or "").strip()
     stmt = select(StockItem).where(StockItem.user_id == g.user.id).order_by(StockItem.name)
     if q:
-        like = f"%{q}%"
-        stmt = stmt.where(StockItem.name.ilike(like) | StockItem.sku.ilike(like) | StockItem.location.ilike(like))
+        stmt = stmt.where(StockItem.name.ilike(f"%{q}%"))
     items = Session.scalars(stmt).all()
     if request.args.get("low"):
         items = [i for i in items if i.low]
@@ -147,8 +154,8 @@ def edit(iid):
         Session.commit()
         flash("Gespeichert.", "ok")
         return redirect(url_for("inventory.detail", iid=it.id))
-    f = {k: getattr(it, k) or "" for k in ("name", "sku", "unit", "location", "note")}
-    f["quantity"], f["min_quantity"] = it.quantity.normalize(), it.min_quantity.normalize()
+    f = {k: getattr(it, k) or "" for k in ("name", "unit", "note")}
+    f["quantity"], f["min_quantity"] = qty(it.quantity), qty(it.min_quantity)
     return render_template("inventory_form.html", f=f, edit=True, it=it)
 
 
