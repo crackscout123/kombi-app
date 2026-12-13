@@ -129,23 +129,19 @@ def index():
 
 @bp.post("/register/options")
 def register_options():
-    data = request.get_json(silent=True) or {}
-    label = str(data.get("label", "")).strip()[:80]
-    key = f"device:reg:{client_ip()}"
-    if not label:
-        return _fail("Bitte einen Gerätenamen angeben.")
-    if rate_limited(key, 8, 60):
+    """Wird beim Laden der Seite vorab abgerufen (Safari-Nutzer-Geste); der Gerätename kommt erst beim Verify."""
+    if rate_limited(f"device:reg:{client_ip()}", 8, 60):
         return _fail("Zu viele Versuche. Bitte später erneut versuchen.", 429)
-    rate_hit(key)
     rp_id, _ = _rp()
+    name = f"{S.get('app_name') or 'Kombi'} Gerät"
     opts = generate_registration_options(
         rp_id=rp_id, rp_name=S.get("app_name") or "Kombi", user_id=secrets.token_bytes(16),
-        user_name=label, user_display_name=label,
+        user_name=name, user_display_name=name,
         authenticator_selection=AuthenticatorSelectionCriteria(
             authenticator_attachment=AuthenticatorAttachment.PLATFORM,
             resident_key=ResidentKeyRequirement.REQUIRED,
             user_verification=UserVerificationRequirement.DISCOURAGED))
-    session["dev_reg"] = {"chal": bytes_to_base64url(opts.challenge), "label": label}
+    session["dev_reg"] = {"chal": bytes_to_base64url(opts.challenge)}
     return _options_response(opts)
 
 
@@ -153,8 +149,10 @@ def register_options():
 def register_verify():
     data = request.get_json(silent=True) or {}
     st = session.pop("dev_reg", None)
-    if not st or not isinstance(data.get("credential"), dict):
-        return _fail("Sitzung abgelaufen. Bitte erneut versuchen.")
+    label = str(data.get("label", "")).strip()[:80]
+    if not st or not label or not isinstance(data.get("credential"), dict):
+        return _fail("Sitzung abgelaufen oder Gerätename fehlt. Bitte erneut versuchen.")
+    rate_hit(f"device:reg:{client_ip()}")
     rp_id, origin = _rp()
     try:
         v = verify_registration_response(
@@ -170,7 +168,7 @@ def register_verify():
     approve = bool(data.get("approve")) and admin
     if not approve and Session.scalar(select(func.count()).select_from(Device).where(Device.status == "pending")) >= MAX_PENDING:
         return _fail("Zu viele offene Anfragen. Bitte den Admin kontaktieren.", 429)
-    dev = Device(label=st["label"], credential_id=cid, public_key=bytes_to_base64url(v.credential_public_key),
+    dev = Device(label=label, credential_id=cid, public_key=bytes_to_base64url(v.credential_public_key),
                  sign_count=v.sign_count, status="approved" if approve else "pending",
                  user_agent=(request.user_agent.string or "")[:255], ip=client_ip(),
                  approved_at=utcnow() if approve else None)
