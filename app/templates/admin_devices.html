@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% block title %}Geräte{% endblock %}
+{% block content %}
+<h1>Geräte-Freigabe</h1>{% include "admin_nav.html" %}
+<form method="post" action="{{ url_for('devadmin.admin_gate') }}" class="card form narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <p>Status: <strong>{{ 'aktiv' if gate_on else 'aus' }}</strong>{% if forced_off %} (per DEVICE_GATE_DISABLE erzwungen aus){% endif %}</p>
+  <p class="muted">Ist das Gate aktiv, erreichen nur freigegebene Geräte die App (außer /health). Aktuell freigegeben: {{ approved_count }}.</p>
+  {% if gate_on %}
+  <button class="btn" name="enabled" value="0">Deaktivieren</button>
+  {% else %}
+  <button class="btn" name="enabled" value="1" {{ 'disabled' if not current_id }}>Aktivieren</button>
+  {% if not current_id %}<p class="muted">Zum Aktivieren muss dieses Gerät unten zuerst registriert und freigegeben sein.</p>{% endif %}
+  {% endif %}
+</form>
+
+{% if not current_id %}
+<div class="card form narrow" id="device-ui" data-base="{{ url_for('device.index') }}" data-csrf="{{ csrf_token() }}" data-next="" data-approve="1">
+  <h2>Dieses Gerät freigeben</h2>
+  <label>Gerätename<input id="dev-label" maxlength="80" placeholder="z. B. Arbeits-PC"></label>
+  <button class="btn" id="dev-register" type="button">Dieses Gerät registrieren und freigeben</button>
+  <p id="dev-msg" class="muted" role="status"></p>
+</div>
+<script src="{{ url_for('static', filename='device.js') }}" defer></script>
+{% endif %}
+
+<table class="card">
+  <tr><th>Name</th><th>Status</th><th>Registriert</th><th>Zuletzt gesehen</th><th>Browser / IP</th><th></th></tr>
+  {% for d in devices %}
+  <tr>
+    <td>{{ d.label }}{% if d.id == current_id %} <em>(dieses Gerät)</em>{% endif %}</td>
+    <td>{{ {'pending': 'Wartet', 'approved': 'Freigegeben', 'revoked': 'Gesperrt'}[d.status] }}</td>
+    <td>{{ d.created_at|dtime }}</td>
+    <td>{{ d.last_seen_at|dtime if d.last_seen_at else '–' }}</td>
+    <td class="muted">{{ (d.user_agent or '')[:60] }} · {{ d.ip or '' }}</td>
+    <td>
+      <form method="post" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if d.status != 'approved' %}<button class="link" formaction="{{ url_for('devadmin.admin_action', did=d.id, action='approve') }}">Freigeben</button>{% endif %}
+        {% if d.status == 'approved' %}<button class="link" formaction="{{ url_for('devadmin.admin_action', did=d.id, action='revoke') }}">Sperren</button>{% endif %}
+        <button class="link" formaction="{{ url_for('devadmin.admin_action', did=d.id, action='delete') }}">Löschen</button>
+      </form>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">Noch keine Geräte registriert.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}
