@@ -10,7 +10,7 @@
     <option value="take" {{ 'selected' if f_dir == 'take' }}>Geliehen</option></select></label>
   <label>Status
     <select name="status"><option value="">Alle</option>
-    {% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if f_status == k }}>{{ v }}</option>{% endfor %}</select></label>
+    {% for k, v in STATUS.items() %}{% if k != 'done' %}<option value="{{ k }}" {{ 'selected' if f_status == k }}>{{ v }}</option>{% endif %}{% endfor %}</select></label>
   {% if contacts %}<label>Kontakt
     <select name="kontakt"><option value="">Alle</option>
     {% for c in contacts %}<option value="{{ c.id }}" {{ 'selected' if f_contact == c.id }}>{{ c.display }}</option>{% endfor %}</select></label>{% endif %}

@@ -128,6 +128,7 @@ def compute(entry: EntryInput, payments: Sequence[PaymentInput], today: date) ->
     saldo = so + po
     overpaid = max(0, paid - (surcharge + principal_open))
     repaid = paid + r_value
+    
     if saldo <= 0:
         status = ST_DONE
     elif paid > 0 or r_units > 0:

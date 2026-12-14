@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, select, text
 
 from app import create_app
 from app.db import Session
-from app.models import CashEntry, Contact, Entry, SupportGrant, User
+from app.models import CashEntry, Contact, Entry, Payment, SupportGrant, User
 from app.migrations import m0005_fractional_quantities, m0006_cashflow_fractional_pieces
 from app.security import hash_password
 from app.services import evaluate
@@ -147,6 +147,22 @@ def test_dashboard_lists_only_own(app):
     c = login(app, "bob")
     html = c.get("/").get_data(as_text=True)
     assert "Kontakt-von-bob" in html and "Kontakt-von-alice" not in html
+
+
+def test_dashboard_hides_fully_paid_entries_even_with_status_filter(app):
+    with app.app_context():
+        entry = Session.scalar(select(Entry).join(Contact).where(Contact.first_name == "Kontakt-von-alice"))
+        entry.title = "fully-paid-entry"
+        Session.add(Payment(entry_id=entry.id, kind="money", amount_cents=1000000,
+                            paid_on=today_berlin()))
+        Session.commit()
+
+    c = login(app, "alice")
+    dashboard = c.get("/").get_data(as_text=True)
+    done_filter = c.get("/?status=done").get_data(as_text=True)
+    assert "fully-paid-entry" not in dashboard
+    assert "fully-paid-entry" not in done_filter
+    assert 'value="done"' not in dashboard
 
 
 def test_non_admin_has_no_admin_access(app):

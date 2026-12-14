@@ -37,10 +37,13 @@ def dashboard_data(user_id, direction=None, status=None, contact_id=None):
     rows = [(e, evaluate(e, today)) for e in entries_for(user_id)]
     claims = sum(r.saldo for e, r in rows if e.direction == "give")
     debts = sum(r.saldo for e, r in rows if e.direction == "take")
-    shown = [(e, r) for e, r in rows
-             if (not direction or e.direction == direction)
-             and (not status or r.status == status)
-             and (not contact_id or e.contact_id == contact_id)]
+    shown = [
+        (e, r) for e, r in rows
+        if r.status != eng.ST_DONE
+        and (direction is None or e.direction == direction)
+        and (not status or r.status == status)
+        and (contact_id is None or e.contact_id == contact_id)
+    ]
     return {"rows": shown, "claims": claims, "debts": debts, "net": claims - debts}
 
 
