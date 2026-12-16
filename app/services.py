@@ -3,7 +3,7 @@ from sqlalchemy.orm import selectinload
 
 from . import engine as eng
 from .db import Session
-from .models import Entry
+from .models import CashEntry, Entry
 from .util import today_berlin
 
 
@@ -37,6 +37,14 @@ def dashboard_data(user_id, direction=None, status=None, contact_id=None):
     rows = [(e, evaluate(e, today)) for e in entries_for(user_id)]
     claims = sum(r.saldo for e, r in rows if e.direction == "give")
     debts = sum(r.saldo for e, r in rows if e.direction == "take")
+    cash_rows = Session.execute(
+        select(CashEntry.direction, CashEntry.amount_cents).where(
+            CashEntry.user_id == user_id, CashEntry.occurred_on == today)).all()
+    cur = {
+        "in": sum(amount for direction, amount in cash_rows if direction == "in"),
+        "out": sum(amount for direction, amount in cash_rows if direction == "out"),
+    }
+    cur["net"] = cur["in"] - cur["out"]
     shown = [
         (e, r) for e, r in rows
         if r.status != eng.ST_DONE
@@ -44,7 +52,7 @@ def dashboard_data(user_id, direction=None, status=None, contact_id=None):
         and (not status or r.status == status)
         and (contact_id is None or e.contact_id == contact_id)
     ]
-    return {"rows": shown, "claims": claims, "debts": debts, "net": claims - debts}
+    return {"rows": shown, "claims": claims, "debts": debts, "net": claims - debts, "cur": cur}
 
 
 def contact_balances(user_id):

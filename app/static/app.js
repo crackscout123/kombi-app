@@ -1,4 +1,8 @@
 (function () {
+  document.querySelectorAll('.hidden').forEach(function (amount) {
+    amount.setAttribute('data-alt', amount.textContent.trim().replace(/[0-9]/g, '•'));
+  });
+
   function debounce(fn, ms) { var t; return function () { clearTimeout(t); t = setTimeout(fn, ms); }; }
   function params(form) {
     var p = new URLSearchParams();

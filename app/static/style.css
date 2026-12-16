@@ -44,4 +44,21 @@ th{font-size:.82rem;color:var(--muted);text-transform:uppercase}.num{text-align:
 .subnav{display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1rem}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:0}dt{color:var(--muted)}dd{margin:0}
 .code{font-size:1.6rem;letter-spacing:.2em}
+
+.hidden{position:relative;color:transparent;user-select:none}
+
+.hidden::before{
+  content:attr(data-alt, "••,•• €");
+  position:absolute;left:0;top:0;
+  color:var(--muted);
+  pointer-events:none;
+}
+.hidden[data-alt]::before{content:attr(data-alt)}
+
+.hidden.pos:hover,.hidden.pos:focus{color:var(--pos)}
+.hidden.neg:hover,.hidden.neg:focus{color:var(--neg)}
+.hidden.neutral:hover,.hidden.neutral:focus{color:var(--fg)}
+.hidden:hover,.hidden:focus{user-select:auto}
+
+.hidden:hover::before,.hidden:focus::before{display:none}
 @media(max-width:640px){.grid2{grid-template-columns:1fr}dl{grid-template-columns:1fr}.num{white-space:normal}}

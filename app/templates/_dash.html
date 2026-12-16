@@ -1,8 +1,14 @@
 <div class="cards">
-  <div class="card stat"><span>Offene Forderungen</span><strong class="pos">{{ claims|eur }}</strong></div>
-  <div class="card stat"><span>Offene Verbindlichkeiten</span><strong class="neg">{{ debts|eur }}</strong></div>
-  <div class="card stat"><span>Netto-Differenz</span><strong class="{{ 'pos' if net >= 0 else 'neg' }}">{{ net|eur }}</strong></div>
+  <div class="card stat"><span>Offene Forderungen</span><strong class="hidden pos">{{ claims|eur }}</strong></div>
+  <div class="card stat"><span>Offene Verbindlichkeiten</span><strong class="hidden neg">{{ debts|eur }}</strong></div>
+  <div class="card stat"><span>Netto-Differenz</span><strong class="hidden {{ 'pos' if net >= 0 else 'neg' }}">{{ net|eur }}</strong></div>
 </div>
+<div class="cards">
+  <div class="card stat"><span>Heutige Einnahmen</span><strong class="hidden pos">{{ cur['in']|eur }}</strong></div>
+  <div class="card stat"><span>Heutige Ausgaben</span><strong class="hidden neg">{{ cur['out']|eur }}</strong></div>
+  <div class="card stat"><span>Gewinn / Saldo</span><strong class="hidden {{ 'pos' if cur['net'] > 0 else ('neg' if cur['net'] < 0 else 'neutral') }}">{{ cur['net']|eur }}</strong></div>
+</div>
+
 <form method="get" class="filters">
   <label>Richtung
     <select name="richtung"><option value="">Alle</option>

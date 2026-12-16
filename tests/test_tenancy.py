@@ -149,6 +149,28 @@ def test_dashboard_lists_only_own(app):
     assert "Kontakt-von-bob" in html and "Kontakt-von-alice" not in html
 
 
+def test_dashboard_shows_only_own_cashflow_totals_for_today(app):
+    with app.app_context():
+        alice = Session.scalar(select(User).where(User.username == "alice"))
+        bob = Session.scalar(select(User).where(User.username == "bob"))
+        today = today_berlin()
+        Session.add_all([
+            CashEntry(user_id=alice.id, direction="in", amount_cents=12500, occurred_on=today),
+            CashEntry(user_id=alice.id, direction="out", amount_cents=2500, occurred_on=today),
+            CashEntry(user_id=alice.id, direction="in", amount_cents=90000,
+                      occurred_on=today - timedelta(days=1)),
+            CashEntry(user_id=bob.id, direction="in", amount_cents=50000, occurred_on=today),
+        ])
+        Session.commit()
+
+    html = login(app, "alice").get("/").get_data(as_text=True)
+    assert "125,00 €" in html
+    assert "25,00 €" in html
+    assert "100,00 €" in html
+    assert "900,00 €" not in html
+    assert "500,00 €" not in html
+
+
 def test_dashboard_hides_fully_paid_entries_even_with_status_filter(app):
     with app.app_context():
         entry = Session.scalar(select(Entry).join(Contact).where(Contact.first_name == "Kontakt-von-alice"))
