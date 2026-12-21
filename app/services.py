@@ -52,7 +52,7 @@ def dashboard_data(user_id, direction=None, status=None, contact_id=None):
         and (not status or r.status == status)
         and (contact_id is None or e.contact_id == contact_id)
     ]
-    return {"rows": shown, "claims": claims, "debts": debts, "net": claims - debts, "cur": cur}
+    return {"rows": shown, "claims": claims, "debts": debts, "net": claims - debts, "cur": cur, "today": today}
 
 
 def contact_balances(user_id):
