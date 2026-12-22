@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% block title %}Verlosungen{% endblock %}
+{% block content %}
+<h1>Verlosungen</h1>
+<div class='row'><a class='btn' href='{{ url_for('raffle.new') }}'>Neue Verlosung</a></div>
+<br>
+<div class='card'>
+{% if rows %}
+<table>
+  <tr><th>Name</th><th>Status</th><th>Zeitraum</th><th>Lose</th><th>Gewinner</th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><a href='{{ url_for('raffle.detail', rid=r.id) }}'>{{ r.name }}</a></td>
+    <td>{{ state(r) }}</td>
+    <td>{% if r.permanent %}permanent{% else %}{{ r.start_date|ddate }} – {{ r.end_date|ddate }}{% endif %}</td>
+    <td>{{ counts.get(r.id, 0) }}</td>
+    <td>{{ r.winner_count }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p>Noch keine Verlosungen.</p>{% endif %}
+</div>
+{% endblock %}

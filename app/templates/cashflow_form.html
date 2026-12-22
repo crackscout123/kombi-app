@@ -20,6 +20,8 @@
     </select></label>
   <label><input type="checkbox" name="stock_link" value="1" {{ 'checked' if f.get('stock_link') }}> Bei Ausgabe: Menge zum Bestand addieren (Wareneingang)</label>
   <p>Einnahme: Die Menge wird beim gewählten Artikel abgebucht. Ausgabe: nur mit Haken wird sie zugebucht. Mengen immer in g.</p>
+  <div id="raffle-panel" data-url="{{ url_for('raffle.eligible_json') }}" data-entry="{{ entry_id or '' }}"></div>
   <div class="row"><button class="btn">Speichern</button><a class="btn ghost" href="{{ url_for('v2.cashflow') }}">Abbrechen</a></div>
 </form>
+<script src="{{ url_for('static', filename='raffle.js', v=1) }}" defer></script>
 {% endblock %}
