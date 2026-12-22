@@ -1,0 +1,83 @@
+{% extends 'base.html' %}{% block title %}{{ r.name }}{% endblock %}
+{% block content %}
+<h1>{{ r.name }}</h1>
+<div class='card'>
+  {% if r.description %}<p>{{ r.description }}</p>{% endif %}
+  <p>Status: <strong>{{ state }}</strong></p>
+  <p>Zeitraum: {% if r.permanent %}permanent{% else %}{{ r.start_date|ddate }} – {{ r.end_date|ddate }}{% endif %}</p>
+  <p>Kombinierbar: {{ 'Ja' if r.combinable else 'Nein' }} · Mindestbetrag: {{ r.min_eur_per_g|string }} € · Max. Lose: {{ r.max_tickets if r.max_tickets else 'unbegrenzt' }}{% if r.max_tickets %} ({{ SCOPES[r.max_scope] }}){% endif %}</p>
+  <p>Eintragen: {{ MODES[r.mode] }} · Gewinner: {{ r.winner_count }}</p>
+  {% if not r.drawn_at %}
+  <div class='row'>
+    <a class='btn ghost' href='{{ url_for('raffle.edit', rid=r.id) }}'>Bearbeiten</a>
+    <form method='post' action='{{ url_for('raffle.delete', rid=r.id) }}' class='inline'>
+      <input type='hidden' name='csrf_token' value='{{ csrf_token() }}'><button class='btn ghost'>Löschen</button></form>
+  </div>
+  {% endif %}
+</div>
+<br>
+<div class='card'>
+  <h3>Gewinne</h3>
+  <table>
+    <tr><th>Platz</th><th>Gewinn</th><th>Inventar</th><th>Gewinner</th></tr>
+    {% for i in range(1, r.winner_count + 1) %}
+    {% set p = r.prizes|selectattr('place', 'equalto', i)|first %}
+    {% set w = r.winners|selectattr('place', 'equalto', i)|first %}
+    <tr>
+      <td>{{ i }}</td>
+      <td>{{ p.title if p and p.title else '–' }}</td>
+      <td>{% if p and p.item %}{{ p.item.name }}: {{ p.quantity|quantity }} {{ p.item.unit }}{% if p.booked %} (abgebucht){% endif %}{% else %}–{% endif %}</td>
+      <td>{{ w.winner_name if w else '' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<br>
+{% if not r.drawn_at %}
+<div class='card'>
+  <h3>Auslosung</h3>
+  <form method='post' action='{{ url_for('raffle.draw', rid=r.id) }}' class='row'>
+    <input type='hidden' name='csrf_token' value='{{ csrf_token() }}'>
+    <label><input type='checkbox' name='confirm' value='1'> Auslosung jetzt endgültig durchführen</label>
+    <button class='btn'>Auslosen</button>
+  </form>
+  <p>Jede Person kann nur einmal gewinnen, auch mit mehreren Losen.</p>
+</div>
+<br>
+<div class='card'>
+  <h3>Manuell zum Lostopf hinzufügen</h3>
+  <form method='post' action='{{ url_for('raffle.ticket_add', rid=r.id) }}' class='row'>
+    <input type='hidden' name='csrf_token' value='{{ csrf_token() }}'>
+    <select name='contact_id'>
+      <option value=''>– Kontakt –</option>
+      {% for c in contacts %}<option value='{{ c.id }}'>{{ c.display }}</option>{% endfor %}
+    </select>
+    <input name='label' placeholder='oder freier Name' maxlength='120'>
+    <input type='number' name='count' min='1' value='1'>
+    <button class='btn'>Hinzufügen</button>
+  </form>
+  <p>Manuelle Lose ignorieren das Limit.</p>
+</div>
+<br>
+{% endif %}
+<div class='card'>
+  <h3>Lostopf ({{ r.tickets|length }} Lose)</h3>
+  {% if summary %}
+  <table>
+    <tr><th>Teilnehmer</th><th>Lose</th></tr>
+    {% for n, c in summary %}<tr><td>{{ n }}</td><td>{{ c }}</td></tr>{% endfor %}
+  </table>
+  <br>
+  <table>
+    <tr><th>#</th><th>Teilnehmer</th><th>Datum</th><th>Quelle</th><th></th></tr>
+    {% for t in r.tickets %}
+    <tr>
+      <td>{{ t.id }}</td><td>{{ name(t) }}</td><td>{{ t.on_date|ddate }}</td><td>{{ 'manuell' if t.source == 'manual' else 'Cashflow' }}</td>
+      <td>{% if not r.drawn_at %}<form method='post' action='{{ url_for('raffle.ticket_delete', rid=r.id, tid=t.id) }}' class='inline'>
+        <input type='hidden' name='csrf_token' value='{{ csrf_token() }}'><button class='link'>entfernen</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p>Der Lostopf ist leer.</p>{% endif %}
+</div>
+{% endblock %}
