@@ -76,5 +76,36 @@
 <td class="num">{{ x.days }} Tage{% if not x.closed %}<br><small class="muted">bisher</small>{% endif %}</td><td class="num">{{ x.open_before }}</td></tr>
 {% endfor %}</tbody></table></div>
 {% else %}<div class="empty">Keine Leihen im gewählten Zeitraum.</div>{% endif %}
-<p class="muted">Folgt: Artikel aus Bestand und Gewinnspiele (Phase 4). Zeiträume ohne Buchung zählen als 0 €. Der Zeitraumfilter wirkt auf Buchungsdatum bzw. Leihdatum.</p>
+
+<h2>Artikel aus Bestand</h2>
+{% if stock['items'] %}
+<div class="tablewrap"><table><thead><tr><th>Artikel</th><th class="num">Verkauft</th><th class="num">Verliehen</th><th class="num">Wareneingang</th></tr></thead><tbody>
+{% for it in stock['items'] %}
+<tr><td>{{ it.name }}</td>
+<td class="num">{{ it.sold|quantity }} {{ it.unit }}<br><small class="muted">{{ it.sold_n }}×</small></td>
+<td class="num">{{ it.loaned|quantity }} {{ it.unit }}<br><small class="muted">{{ it.loaned_n }}×</small></td>
+<td class="num">{{ it.received|quantity }} {{ it.unit }}<br><small class="muted">{{ it.received_n }}×</small></td></tr>
+{% endfor %}
+<tr><td><strong>Gesamt</strong></td><td class="num"><strong>{{ stock.totals.sold|quantity }}</strong></td><td class="num"><strong>{{ stock.totals.loaned|quantity }}</strong></td><td class="num"><strong>{{ stock.totals.received|quantity }}</strong></td></tr>
+</tbody></table></div>
+<p class="muted">Verkauft = Einnahme mit Artikel, Verliehen = Leihe mit Bestandsverrechnung, Wareneingang = Ausgabe mit „Menge zum Bestand addieren“.</p>
+{% else %}<div class="empty">Keine Artikel aus dem Bestand im gewählten Zeitraum.</div>{% endif %}
+
+<h2>Gewinnspiele</h2>
+{% if raffles.participated %}
+<div class="tablewrap"><table><tbody>
+<tr><td>Teilnahmen (Verlosungen)</td><td class="num">{{ raffles.participated }}</td></tr>
+<tr><td>Lose gesamt</td><td class="num">{{ raffles.tickets }}</td></tr>
+<tr><td>Gewonnen</td><td class="num"><strong class="pos">{{ raffles.won }}</strong></td></tr>
+<tr><td>Verloren</td><td class="num">{{ raffles.lost }}</td></tr>
+<tr><td>Noch offen</td><td class="num">{{ raffles.open }}</td></tr>
+<tr><td>Gewinnquote (ausgeloste)</td><td class="num">{% if raffles.win_rate is none %}–{% else %}{{ ('%.1f'|format(raffles.win_rate))|replace('.', ',') }} %{% endif %}</td></tr>
+</tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Verlosung</th><th>Datum</th><th class="num">Lose</th><th>Ergebnis</th></tr></thead><tbody>
+{% for x in raffles.rows %}
+<tr><td><a href="{{ url_for('raffle.detail', rid=x.raffle_id) }}">{{ x.name }}</a></td><td>{{ x.on|ddate }}</td><td class="num">{{ x.tickets }}</td>
+<td>{% if x.result == 'won' %}<strong class="pos">Gewonnen</strong>{% if x.prizes %}<br><small class="muted">{{ x.prizes|join(', ') }}</small>{% endif %}{% elif x.result == 'lost' %}Verloren{% else %}Offen{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<div class="empty">Keine Teilnahmen an Gewinnspielen im gewählten Zeitraum.</div>{% endif %}
+<p class="muted">Zeiträume ohne Buchung zählen als 0 €. Der Zeitraumfilter wirkt auf Buchungs-, Leih- bzw. Auslosungsdatum (nicht ausgeloste Verlosungen: Anlagedatum).</p>
 {% endblock %}
