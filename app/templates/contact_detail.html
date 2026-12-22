@@ -1,0 +1,57 @@
+{% extends "base.html" %}{% block title %}{{ c.display }} – Statistik{% endblock %}
+{% macro flow(title, f) %}
+<div class="tablewrap"><table><thead><tr><th colspan="2">{{ title }}</th></tr></thead><tbody>
+<tr><td>Summe</td><td class="num"><strong>{{ f.total|eur }}</strong></td></tr>
+<tr><td>Anzahl Buchungen</td><td class="num">{{ f.count }}</td></tr>
+<tr><td>Ø je {{ GRANS[gran] }}</td><td class="num">{{ f.avg|eur }}</td></tr>
+<tr><td>Min je {{ GRANS[gran] }}</td><td class="num">{{ f.min|eur }}</td></tr>
+<tr><td>Max je {{ GRANS[gran] }}</td><td class="num">{{ f.max|eur }}{% if f.max_period %}<br><small class="muted">ab {{ f.max_period|ddate }}</small>{% endif %}</td></tr>
+<tr><td>Betrachtete {{ 'Wochen' if gran == 'week' else 'Monate' }}</td><td class="num">{{ f.periods }}</td></tr>
+</tbody></table></div>
+{% endmacro %}
+{% macro days(v) %}{% if v is none %}–{% else %}{{ ('%.1f'|format(v))|replace('.', ',') }} Tage{% endif %}{% endmacro %}
+{% block content %}
+<div class="row between"><h1>{{ c.display }} – Statistik</h1><a class="btn ghost" href="{{ url_for('main.contacts') }}">Zurück</a></div>
+<form method="get" class="row">
+<label>Zeitraum <select name="zeitraum">{% for k, v in ZEITRAEUME.items() %}<option value="{{ k }}"{{ ' selected' if k == zeit }}>{{ v }}</option>{% endfor %}</select></label>
+<label>Auswertung je <select name="gran">{% for k, v in GRANS.items() %}<option value="{{ k }}"{{ ' selected' if k == gran }}>{{ v }}</option>{% endfor %}</select></label>
+<button class="btn small">Anzeigen</button>
+</form>
+
+<h2>Gesamt</h2>
+<div class="tablewrap"><table><tbody>
+<tr><td>Insgesamt eingenommen</td><td class="num"><strong>{{ s.total_income|eur }}</strong></td></tr>
+<tr><td>Insgesamt verliehen</td><td class="num"><strong>{{ s.total_lent|eur }}</strong></td></tr>
+<tr><td>Kombigebühr verdient (bezahlt)</td><td class="num"><strong>{{ s.fee_earned|eur }}</strong></td></tr>
+<tr><td>Kombigebühr aufgelaufen (inkl. offen)</td><td class="num">{{ s.fee_accrued|eur }}</td></tr>
+<tr><td>Anzahl Verkäufe (ohne Tilgungen)</td><td class="num">{{ s.sales }}</td></tr>
+<tr><td>Anzahl Leihen (gesamt)</td><td class="num">{{ s.loans_total }}</td></tr>
+</tbody></table></div>
+
+<h2>Cashflow</h2>
+{{ flow('Einnahmen', s.income) }}
+{{ flow('Ausgaben', s.expense) }}
+
+<h2>Leihen</h2>
+{% for d, label in (('give', 'Verliehen (Forderungen)'), ('take', 'Geliehen (Verbindlichkeiten)')) %}
+{% set l = s.loans[d] %}
+<div class="tablewrap"><table><thead><tr><th colspan="2">{{ label }}</th></tr></thead><tbody>
+<tr><td>Anzahl (davon offen)</td><td class="num">{{ l.count }} ({{ l.open }})</td></tr>
+<tr><td>Summe Hauptschuld</td><td class="num">{{ l.principal|eur }}</td></tr>
+<tr><td>Zurückgezahlt</td><td class="num">{{ l.repaid|eur }}</td></tr>
+<tr><td>Offener Saldo</td><td class="num">{{ l.saldo|eur }}</td></tr>
+{% if d == 'give' %}<tr><td>Kombigebühr verdient / aufgelaufen</td><td class="num">{{ l.fee_earned|eur }} / {{ l.fee_accrued|eur }}</td></tr>{% endif %}
+<tr><td>Geschlossen (Anzahl)</td><td class="num">{{ l.duration.closed }}</td></tr>
+<tr><td>Dauer bis Schließung Ø / Min / Max</td><td class="num">{{ days(l.duration.avg_days) }} / {{ days(l.duration.min_days) }} / {{ days(l.duration.max_days) }}</td></tr>
+<tr><td>Neue Leihe, obwohl frühere noch offen</td><td class="num">{{ l.overlap.with_open_before }} von {{ l.overlap.loans }}{% if l.overlap.share is not none %} ({{ ('%.1f'|format(l.overlap.share))|replace('.', ',') }} %){% endif %}</td></tr>
+</tbody></table></div>
+{% endfor %}
+
+<h2>Leihen vs. Einnahmen</h2>
+<div class="tablewrap"><table><tbody>
+<tr><td>Genommene Leihen</td><td class="num">{{ s.ratio.loans }}</td></tr>
+<tr><td>Cashflow-Einnahmen</td><td class="num">{{ s.ratio.income }}</td></tr>
+<tr><td>Verhältnis Leihen je Einnahme</td><td class="num">{% if s.ratio.ratio is none %}–{% else %}{{ ('%.2f'|format(s.ratio.ratio))|replace('.', ',') }}{% endif %}</td></tr>
+</tbody></table></div>
+<p class="muted">Folgt: Artikel aus Bestand und Gewinnspiele (Phase 4). Zeiträume ohne Buchung zählen als 0 €. Der Zeitraumfilter wirkt auf Buchungsdatum bzw. Leihdatum.</p>
+{% endblock %}
