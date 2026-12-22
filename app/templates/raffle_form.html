@@ -1,0 +1,39 @@
+{% extends 'base.html' %}{% block title %}Verlosung{% endblock %}
+{% block content %}
+<h1>{{ 'Verlosung bearbeiten' if edit else 'Neue Verlosung' }}</h1>
+<form method='post' class='card form narrow' id='raffle-form'>
+  <input type='hidden' name='csrf_token' value='{{ csrf_token() }}'>
+  <label>Name<input name='name' required maxlength='120' value='{{ f.get('name', '') }}'></label>
+  <label>Beschreibung (optional)<input name='description' maxlength='500' value='{{ f.get('description', '') }}'></label>
+  <label>Kombinierbar mit anderen Verlosungen
+    <select name='combinable'>
+      <option value='1' {{ 'selected' if f.get('combinable', '1') != '0' }}>Ja</option>
+      <option value='0' {{ 'selected' if f.get('combinable', '1') == '0' }}>Nein (Kauf zählt dann nur für diese Verlosung)</option>
+    </select></label>
+  <label>Mindestbetrag pro Kauf in € (größer oder gleich, 0 = kein Minimum)<input name='min_eur_per_g' inputmode='decimal' value='{{ f.get('min_eur_per_g', '0') }}'></label>
+  <label><input type='checkbox' name='permanent' value='1' {{ 'checked' if f.get('permanent') }}> Dauerhaft (ohne Start und Ende)</label>
+  <label>Start<input type='date' name='start_date' value='{{ f.get('start_date', '') }}'></label>
+  <label>Ende<input type='date' name='end_date' value='{{ f.get('end_date', '') }}'></label>
+  <label>Max. Lose (leer = unbegrenzt)<input name='max_tickets' inputmode='numeric' value='{{ f.get('max_tickets', '') }}'></label>
+  <label>Limit gilt
+    <select name='max_scope'>{% for k, v in SCOPES.items() %}<option value='{{ k }}' {{ 'selected' if f.get('max_scope', 'purchase') == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Eintragen in den Lostopf
+    <select name='mode'>{% for k, v in MODES.items() %}<option value='{{ k }}' {{ 'selected' if f.get('mode', 'ask') == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Anzahl Gewinner (1 bis 20)<input type='number' name='winner_count' min='1' max='20' value='{{ f.get('winner_count', '1') }}'></label>
+  <h3>Gewinne je Platz</h3>
+  <p>Optional mit Inventar-Artikel verbinden: Bei der Auslosung wird die Menge (g) vom Bestand abgebucht.</p>
+  {% for i in range(1, 21) %}
+  <div class='row' data-place='{{ i }}'>
+    <strong>Platz {{ i }}</strong>
+    <input name='prize_title_{{ i }}' placeholder='Gewinn (Text)' maxlength='120' value='{{ f.get('prize_title_' ~ i, '') }}'>
+    <select name='prize_item_{{ i }}'>
+      <option value=''>– kein Artikel –</option>
+      {% for it in stock_items %}<option value='{{ it.id }}' {{ 'selected' if f.get('prize_item_' ~ i)|string == it.id|string }}>{{ it.name }} ({{ it.quantity|qty }} {{ it.unit }})</option>{% endfor %}
+    </select>
+    <input name='prize_qty_{{ i }}' inputmode='decimal' placeholder='Menge in g' value='{{ f.get('prize_qty_' ~ i, '') }}'>
+  </div>
+  {% endfor %}
+  <div class='row'><button class='btn'>Speichern</button><a class='btn ghost' href='{{ url_for('raffle.detail', rid=r.id) if edit else url_for('raffle.index') }}'>Abbrechen</a></div>
+</form>
+<script src='{{ url_for('static', filename='raffle.js', v=1) }}' defer></script>
+{% endblock %}

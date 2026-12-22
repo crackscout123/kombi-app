@@ -6,7 +6,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from sqlalchemy import select
 
 from . import appsettings as S
-from . import inventory, paycash
+from . import inventory, paycash, raffle
 from . import services as svc
 from .db import Session
 from .models import CashEntry, Contact
@@ -309,10 +309,13 @@ def cash_new():
         Session.add(e)
         Session.flush()
         inventory.sync_cash(e, sid)
+        notes = raffle.apply_to_entry(e, request.form)
         Session.commit()
         if warn:
             flash(warn, "warn")
         flash("Eintrag gespeichert.", "ok")
+        for note_text, note_cat in notes:
+            flash(note_text, note_cat)
         return redirect(url_for("v2.cashflow"))
     f = {"direction": request.args.get("typ", "out"), "occurred_on": today_berlin().isoformat()}
     return render_template("cashflow_form.html", f=f, edit=False, **_form_ctx())
@@ -336,15 +339,18 @@ def cash_edit(eid):
         if errors:
             for m in errors:
                 flash(m, "error")
-            return render_template("cashflow_form.html", f=request.form, edit=True, **_form_ctx()), 400
+            return render_template("cashflow_form.html", f=request.form, edit=True, entry_id=eid, **_form_ctx()), 400
         for k, v in d.items():
             setattr(e, k, v)
         Session.flush()
         inventory.sync_cash(e, sid)
+        notes = raffle.apply_to_entry(e, request.form)
         Session.commit()
         if warn:
             flash(warn, "warn")
         flash("Eintrag gespeichert.", "ok")
+        for note_text, note_cat in notes:
+            flash(note_text, note_cat)
         return redirect(url_for("v2.cashflow"))
     cents = e.amount_cents
     link = inventory.link_of(e.id)
@@ -353,7 +359,7 @@ def cash_edit(eid):
          "contact_id": e.contact_id or "",
          "pieces": fmt_quantity(e.pieces) if e.pieces is not None else "",
          "stock_item_id": link.item_id if link else "", "stock_link": "1" if link else ""}
-    return render_template("cashflow_form.html", f=f, edit=True, **_form_ctx())
+    return render_template("cashflow_form.html", f=f, edit=True, entry_id=eid, **_form_ctx())
 
 
 @bp.post("/cashflow/<int:eid>/delete")
@@ -364,6 +370,7 @@ def cash_delete(eid):
     if blocked:
         return blocked
     inventory.unlink(e.id)
+    raffle.remove_for_entry(e.id, detach=True)
     Session.delete(e)
     Session.commit()
     flash("Eintrag gelöscht.", "ok")
