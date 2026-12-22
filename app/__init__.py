@@ -91,7 +91,8 @@ def create_app(config=None):
     from .auth import bp as auth_bp
     from .main import bp as main_bp
     from .admin import bp as admin_bp
-    for b in (auth_bp, main_bp, admin_bp, inventory.bp, audit.bp, device.bp, device.admin_bp, raffle.bp):
+    from .contact_views import bp as cstats_bp
+    for b in (auth_bp, main_bp, admin_bp, inventory.bp, audit.bp, device.bp, device.admin_bp, raffle.bp, cstats_bp):
         app.register_blueprint(b)
 
     # Geräte-Gate zuerst: unbekannte Geräte erreichen weder Login noch App (nur /health, Static, /device/*)
