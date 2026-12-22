@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Kontakte{% endblock %}
 {% block content %}
-<div class="row between"><h1>Kontakte</h1><a class="btn" href="{{ url_for('main.contact_new') }}">+ Neuer Kontakt</a></div>
+<div class="row between"><h1>Kontakte</h1><div class="row"><a class="btn ghost" href="{{ url_for('cstats.compare') }}">Vergleich</a><a class="btn" href="{{ url_for('main.contact_new') }}">+ Neuer Kontakt</a></div></div>
 {% if items %}
 <div class="tablewrap"><table><thead><tr><th>Name</th><th>Beziehung</th><th class="num">Gesamtsaldo</th><th></th></tr></thead><tbody>
 {% for c, bal in items %}

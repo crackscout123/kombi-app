@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% block title %}Kontakt-Vergleich{% endblock %}
+{% macro th(key, label) %}{% set nd = ('asc' if direction == 'desc' else 'desc') if sort == key else ('asc' if key == 'name' else 'desc') %}<th{% if key != 'name' %} class="num"{% endif %}><a href="{{ url_for('cstats.compare', sort=key, dir=nd, zeitraum=zeit) }}">{{ label }}{% if sort == key %} {{ '▼' if direction == 'desc' else '▲' }}{% endif %}</a></th>{% endmacro %}
+{% block content %}
+<div class="row between"><h1>Kontakt-Vergleich</h1><a class="btn ghost" href="{{ url_for('main.contacts') }}">Zurück</a></div>
+<form method="get" class="row">
+<input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ direction }}">
+<label>Zeitraum <select name="zeitraum">{% for k, v in ZEITRAEUME.items() %}<option value="{{ k }}"{{ ' selected' if k == zeit }}>{{ v }}</option>{% endfor %}</select></label>
+<button class="btn small">Anzeigen</button>
+</form>
+{% if rows %}
+<div class="tablewrap"><table><thead><tr>
+{{ th('name', 'Kontakt') }}{{ th('income', 'Eingenommen') }}{{ th('sales', 'Verkäufe') }}{{ th('lent', 'Verliehen') }}{{ th('taken', 'Geliehen') }}{{ th('loans', 'Leihen') }}{{ th('ratio', 'Leihen/Einnahme') }}{{ th('avg_days', 'Ø Dauer') }}{{ th('fee_earned', 'Gebühr verdient') }}{{ th('fee_accrued', 'Gebühr aufgelaufen') }}{{ th('raffles', 'Verlosungen') }}{{ th('won', 'Siege') }}{{ th('lost', 'Niederlagen') }}{{ th('win_rate', 'Quote') }}
+</tr></thead><tbody>
+{% for r in rows %}
+<tr><td><a href="{{ url_for('cstats.detail', cid=r.id) }}">{{ r.name }}</a></td>
+<td class="num">{{ r.income|eur }}</td><td class="num">{{ r.sales }}</td><td class="num">{{ r.lent|eur }}</td><td class="num">{{ r.taken|eur }}</td><td class="num">{{ r.loans }}</td>
+<td class="num">{% if r.ratio is none %}–{% else %}{{ ('%.2f'|format(r.ratio))|replace('.', ',') }}{% endif %}</td>
+<td class="num">{% if r.avg_days is none %}–{% else %}{{ ('%.1f'|format(r.avg_days))|replace('.', ',') }} Tage{% endif %}</td>
+<td class="num">{{ r.fee_earned|eur }}</td><td class="num">{{ r.fee_accrued|eur }}</td>
+<td class="num">{{ r.raffles }}</td><td class="num">{{ r.won }}</td><td class="num">{{ r.lost }}</td>
+<td class="num">{% if r.win_rate is none %}–{% else %}{{ ('%.1f'|format(r.win_rate))|replace('.', ',') }} %{% endif %}</td></tr>
+{% endfor %}
+<tr><td><strong>Gesamt</strong></td><td class="num"><strong>{{ tot.income|eur }}</strong></td><td class="num"><strong>{{ tot.sales }}</strong></td><td class="num"><strong>{{ tot.lent|eur }}</strong></td><td class="num"><strong>{{ tot.taken|eur }}</strong></td><td class="num"><strong>{{ tot.loans }}</strong></td><td></td><td></td><td class="num"><strong>{{ tot.fee_earned|eur }}</strong></td><td class="num"><strong>{{ tot.fee_accrued|eur }}</strong></td><td class="num"><strong>{{ tot.raffles }}</strong></td><td class="num"><strong>{{ tot.won }}</strong></td><td class="num"><strong>{{ tot.lost }}</strong></td><td></td></tr>
+</tbody></table></div>
+<p class="muted">Spaltenköpfe sortieren. Leere Werte (–) stehen immer am Ende. Verkäufe zählen ohne Tilgungen, „Ø Dauer“ ist der Durchschnitt bis zur Schließung über beide Richtungen, „Leihen/Einnahme“ = genommene Leihen je Cashflow-Einnahme. Der Zeitraumfilter wirkt auf Buchungs-, Leih- bzw. Auslosungsdatum.</p>
+{% else %}<div class="empty">Noch keine Kontakte.</div>{% endif %}
+{% endblock %}
