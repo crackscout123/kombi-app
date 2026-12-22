@@ -5,7 +5,7 @@
   {% if r.description %}<p>{{ r.description }}</p>{% endif %}
   <p>Status: <strong>{{ state }}</strong></p>
   <p>Zeitraum: {% if r.permanent %}permanent{% else %}{{ r.start_date|ddate }} – {{ r.end_date|ddate }}{% endif %}</p>
-  <p>Kombinierbar: {{ 'Ja' if r.combinable else 'Nein' }} · Mindestpreis: {{ r.min_eur_per_g|string }} €/g · Max. Lose: {{ r.max_tickets if r.max_tickets else 'unbegrenzt' }}{% if r.max_tickets %} ({{ SCOPES[r.max_scope] }}){% endif %}</p>
+  <p>Kombinierbar: {{ 'Ja' if r.combinable else 'Nein' }} · Mindestbetrag: {{ r.min_eur_per_g|string }} € · Max. Lose: {{ r.max_tickets if r.max_tickets else 'unbegrenzt' }}{% if r.max_tickets %} ({{ SCOPES[r.max_scope] }}){% endif %}</p>
   <p>Eintragen: {{ MODES[r.mode] }} · Gewinner: {{ r.winner_count }}</p>
   {% if not r.drawn_at %}
   <div class='row'>

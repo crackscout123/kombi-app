@@ -3,7 +3,7 @@ und Gewinnen aus dem Inventar.
 
 Einbindung: app/__init__.py (raffle.ensure_schema, raffle.bp), app/v2.py (apply_to_entry / remove_for_entry).
 Live-Vorschau im Cashflow-Formular: GET /raffles/eligible (static/raffle.js).
-Lose entstehen nur aus Cashflow-Einnahmen (dort gibt es Betrag und Menge in g), nicht aus Leihen.
+Lose entstehen nur aus Cashflow-Einnahmen, nicht aus Leihen. Bedingung: Kaufbetrag >= Mindestbetrag in EUR.
 '''
 import secrets
 from datetime import date, datetime
@@ -35,6 +35,7 @@ class Raffle(Base):
     name: Mapped[str] = mapped_column(String(120))
     description: Mapped[str | None] = mapped_column(String(500))
     combinable: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Mindest-Kaufbetrag in EUR (Spaltenname historisch, enthielt zuerst EUR/g); 0 = kein Minimum
     min_eur_per_g: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal('0'))
     permanent: Mapped[bool] = mapped_column(Boolean, default=False)
     start_date: Mapped[date | None] = mapped_column(Date)
@@ -94,7 +95,7 @@ def ensure_schema(engine):
 
 
 # ---------------------------------------------------------------- Regeln (rein, testbar)
-def why_not(r, direction, amount_cents, pieces, on, contact_id):
+def why_not(r, direction, amount_cents, on, contact_id):
     '''Gibt den Grund zurueck, warum ein Cashflow-Eintrag nicht in die Verlosung passt (None = passt).'''
     if r.drawn_at:
         return 'bereits ausgelost'
@@ -106,11 +107,8 @@ def why_not(r, direction, amount_cents, pieces, on, contact_id):
         if r.end_date and on > r.end_date:
             return 'beendet'
     th = Decimal(r.min_eur_per_g or 0)
-    if th > 0:
-        if not pieces or pieces <= 0:
-            return 'Menge fehlt'
-        if Decimal(amount_cents) < th * 100 * Decimal(pieces):
-            return 'unter Mindestpreis'
+    if th > 0 and Decimal(amount_cents) < th * 100:
+        return 'unter Mindestbetrag'
     if r.max_scope in ('contact', 'contact_day') and not contact_id:
         return 'Kontakt fehlt'
     return None
@@ -132,12 +130,12 @@ def remaining(r, contact_id, on, ignore_entry=None):
     return max(0, r.max_tickets - (Session.scalar(q) or 0))
 
 
-def eligible(uid, direction, amount_cents, pieces, on, contact_id, ignore_entry=None):
+def eligible(uid, direction, amount_cents, on, contact_id, ignore_entry=None):
     out = []
     rows = Session.scalars(select(Raffle).where(Raffle.user_id == uid, Raffle.drawn_at.is_(None))
                            .order_by(Raffle.id)).all()
     for r in rows:
-        if why_not(r, direction, amount_cents, pieces, on, contact_id):
+        if why_not(r, direction, amount_cents, on, contact_id):
             continue
         rem = remaining(r, contact_id, on, ignore_entry)
         if rem == 0:
@@ -163,8 +161,7 @@ def remove_for_entry(entry_id, detach=False):
 def apply_to_entry(entry, form):
     '''Traegt einen gespeicherten Cashflow-Eintrag in passende Verlosungen ein. Gibt [(Text, Kategorie)] zurueck.'''
     remove_for_entry(entry.id)
-    elig = eligible(entry.user_id, entry.direction, entry.amount_cents, entry.pieces, entry.occurred_on,
-                    entry.contact_id)
+    elig = eligible(entry.user_id, entry.direction, entry.amount_cents, entry.occurred_on, entry.contact_id)
     panel = form.get('raffle_panel') == '1'
     chosen = set(form.getlist('raffle_ids', type=int))
     picked = [e for e in elig if e['raffle'].mode == 'auto' or not panel or e['raffle'].id in chosen]
@@ -245,7 +242,7 @@ def _parse(form):
     d['description'] = (form.get('description') or '').strip()[:500] or None
     d['combinable'] = form.get('combinable', '1') != '0'
     try:
-        d['min_eur_per_g'] = _dec2(form.get('min_eur_per_g'), 'Mindestpreis €/g')
+        d['min_eur_per_g'] = _dec2(form.get('min_eur_per_g'), 'Mindestbetrag €')
     except ValueError as exc:
         errors.append(str(exc))
         d['min_eur_per_g'] = Decimal('0')
@@ -498,13 +495,6 @@ def eligible_json():
         amount = parse_eur(a.get('amount'))
     except ValueError:
         amount = 0
-    pieces = None
-    raw = (a.get('pieces') or '').strip().lower().rstrip('g').strip()
-    if raw:
-        try:
-            pieces = parse_quantity(raw, lo=Decimal('0'))
-        except ValueError:
-            pieces = None
     try:
         on = parse_date(a.get('occurred_on'))
     except ValueError:
@@ -520,7 +510,7 @@ def eligible_json():
     if amount <= 0:
         return jsonify(items=[])
     items = []
-    for e in eligible(g.user.id, a.get('direction'), amount, pieces, on, cid, ignore_entry=entry_id):
+    for e in eligible(g.user.id, a.get('direction'), amount, on, cid, ignore_entry=entry_id):
         r = e['raffle']
         ex = 0
         if entry_id:

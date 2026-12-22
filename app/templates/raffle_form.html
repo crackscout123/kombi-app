@@ -10,7 +10,7 @@
       <option value='1' {{ 'selected' if f.get('combinable', '1') != '0' }}>Ja</option>
       <option value='0' {{ 'selected' if f.get('combinable', '1') == '0' }}>Nein (Kauf zählt dann nur für diese Verlosung)</option>
     </select></label>
-  <label>Mindestpreis in €/g (größer oder gleich, 0 = kein Minimum)<input name='min_eur_per_g' inputmode='decimal' value='{{ f.get('min_eur_per_g', '0') }}'></label>
+  <label>Mindestbetrag pro Kauf in € (größer oder gleich, 0 = kein Minimum)<input name='min_eur_per_g' inputmode='decimal' value='{{ f.get('min_eur_per_g', '0') }}'></label>
   <label><input type='checkbox' name='permanent' value='1' {{ 'checked' if f.get('permanent') }}> Dauerhaft (ohne Start und Ende)</label>
   <label>Start<input type='date' name='start_date' value='{{ f.get('start_date', '') }}'></label>
   <label>Ende<input type='date' name='end_date' value='{{ f.get('end_date', '') }}'></label>
