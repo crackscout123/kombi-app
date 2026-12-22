@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from flask import Blueprint, g, render_template, request
 from sqlalchemy import select
 
-from . import contact_stats as cs, paycash, services as svc
+from . import contact_loans as cl, contact_stats as cs, paycash, services as svc
 from .db import Session
 from .main import own_contact
 from .models import CashEntry, Entry
@@ -47,4 +47,5 @@ def detail(cid):
     repayment_ids = set(paycash.source_map([x.id for x in cash]))
     summary = cs.contact_summary(cash, rows, repayment_ids, today, gran, start, end)
     return render_template("contact_detail.html", c=c, s=summary, gran=gran, zeit=zeit, GRANS=GRANS,
-                           ZEITRAEUME=ZEITRAEUME, start=start, end=end)
+                           ZEITRAEUME=ZEITRAEUME, start=start, end=end,
+                           loans=cl.loan_list(rows, today), series=cl.series(cash, rows, gran, today, start, end))

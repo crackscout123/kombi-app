@@ -53,5 +53,28 @@
 <tr><td>Cashflow-Einnahmen</td><td class="num">{{ s.ratio.income }}</td></tr>
 <tr><td>Verhältnis Leihen je Einnahme</td><td class="num">{% if s.ratio.ratio is none %}–{% else %}{{ ('%.2f'|format(s.ratio.ratio))|replace('.', ',') }}{% endif %}</td></tr>
 </tbody></table></div>
+
+<h2>Verlauf je {{ GRANS[gran] }}</h2>
+{% if series %}
+<div class="tablewrap"><table><thead><tr><th>{{ GRANS[gran] }} ab</th><th class="num">Verliehen</th><th class="num">Geliehen</th><th class="num">Einnahmen</th><th class="num">Leihen je Einnahme</th></tr></thead><tbody>
+{% for b in series %}
+<tr><td>{{ b.period|ddate }}</td><td class="num">{{ b.given }}{% if b.given %}<br><small class="muted">{{ b.given_cents|eur }}</small>{% endif %}</td>
+<td class="num">{{ b.taken }}{% if b.taken %}<br><small class="muted">{{ b.taken_cents|eur }}</small>{% endif %}</td>
+<td class="num">{{ b.income_count }}{% if b.income_count %}<br><small class="muted">{{ b.income_cents|eur }}</small>{% endif %}</td>
+<td class="num">{% if b.ratio is none %}–{% else %}{{ ('%.2f'|format(b.ratio))|replace('.', ',') }}{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>
+<p class="muted">Neueste zuerst, höchstens 24 Zeiträume. Zeiträume ohne Ereignis stehen mit 0.</p>
+{% else %}<div class="empty">Keine Daten im gewählten Zeitraum.</div>{% endif %}
+
+<h2>Einzelne Leihen</h2>
+{% if loans %}
+<div class="tablewrap"><table><thead><tr><th>Datum</th><th>Richtung</th><th class="num">Betrag</th><th>Status</th><th class="num">Dauer</th><th class="num">Frühere offen</th></tr></thead><tbody>
+{% for x in loans %}
+<tr><td><a href="{{ url_for('main.entry_detail', eid=x.id) }}">{{ x.loan_date|ddate }}</a>{% if x.title %}<br><small class="muted">{{ x.title }}</small>{% endif %}</td>
+<td>{{ 'Verliehen' if x.direction == 'give' else 'Geliehen' }}</td><td class="num">{{ x.principal|eur }}</td>
+<td>{% if x.closed %}geschlossen am {{ x.closed_on|ddate }}{% else %}offen ({{ x.saldo|eur }}){% endif %}</td>
+<td class="num">{{ x.days }} Tage{% if not x.closed %}<br><small class="muted">bisher</small>{% endif %}</td><td class="num">{{ x.open_before }}</td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<div class="empty">Keine Leihen im gewählten Zeitraum.</div>{% endif %}
 <p class="muted">Folgt: Artikel aus Bestand und Gewinnspiele (Phase 4). Zeiträume ohne Buchung zählen als 0 €. Der Zeitraumfilter wirkt auf Buchungsdatum bzw. Leihdatum.</p>
 {% endblock %}
