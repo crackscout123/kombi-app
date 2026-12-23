@@ -127,8 +127,10 @@ def get_weather(postcode):
 @bp.get("/")
 @login_required
 def startpage():
+    postcode = S.get("weather_postcode")
     return render_template("startpage.html", support=False,
-                           weather=get_weather(S.get("weather_postcode")))
+                           weather=get_weather(postcode),
+                           weather_postcode=postcode)
 
 # ---------------------------------------------------------------- Dashboard
 @bp.get("/dashboard")

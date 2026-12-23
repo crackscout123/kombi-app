@@ -1,4 +1,42 @@
 (function () {
+  var greeting = document.getElementById('greeting');
+  var startTime = document.getElementById('start-time');
+  var startDate = document.getElementById('start-date');
+  if (greeting && startTime && startDate) {
+    var berlinTime = new Intl.DateTimeFormat('de-DE', {
+      timeZone: 'Europe/Berlin',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    });
+    var berlinDate = new Intl.DateTimeFormat('de-DE', {
+      timeZone: 'Europe/Berlin',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      weekday: 'long'
+    });
+    var berlinHour = new Intl.DateTimeFormat('de-DE', {
+      timeZone: 'Europe/Berlin',
+      hour: '2-digit',
+      hourCycle: 'h23'
+    });
+    var updateStartPage = function () {
+      var now = new Date();
+      var hourPart = berlinHour.formatToParts(now).find(function (part) { return part.type === 'hour'; });
+      var hour = hourPart ? Number(hourPart.value) : 0;
+      greeting.textContent = hour < 12 ? 'Guten Morgen' : hour < 18 ? 'Guten Mittag' : 'Guten Abend';
+      startTime.textContent = berlinTime.format(now);
+      var dateParts = berlinDate.formatToParts(now);
+      var dateValues = {};
+      dateParts.forEach(function (part) { dateValues[part.type] = part.value; });
+      startDate.textContent = dateValues.day + '.' + dateValues.month + '.' + dateValues.year +
+        ' – ' + dateValues.weekday;
+    };
+    updateStartPage();
+    window.setInterval(updateStartPage, 1000);
+  }
+
   document.querySelectorAll('.hidden').forEach(function (amount) {
     amount.setAttribute('data-alt', amount.textContent.trim().replace(/[0-9]/g, '•'));
   });

@@ -18,28 +18,4 @@
 <div class="row">
   <a class="btn" href="{{ url_for('main.dashboard') }}">Dashboard</a>
 </div>
-<script>
-(() => {
-  const greeting = document.getElementById("greeting");
-  const time = document.getElementById("start-time");
-  const date = document.getElementById("start-date");
-  const berlin = new Intl.DateTimeFormat("de-DE", {
-    timeZone: "Europe/Berlin",
-    year: "numeric", month: "2-digit", day: "2-digit",
-    weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-  });
-  function update() {
-    const now = new Date();
-    const parts = Object.fromEntries(
-      berlin.formatToParts(now).filter(p => p.type !== "literal").map(p => [p.type, p.value])
-    );
-    const hour = Number(parts.hour);
-    greeting.textContent = hour < 12 ? "Guten Morgen" : hour < 18 ? "Guten Mittag" : "Guten Abend";
-    time.textContent = `${parts.hour}:${parts.minute}`;
-    date.textContent = `${parts.day}.${parts.month}.${parts.year} – ${parts.weekday}`;
-  }
-  update();
-  setInterval(update, 1000);
-})();
-</script>
 {% endblock %}
