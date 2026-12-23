@@ -111,16 +111,19 @@ def config():
     import re
     if request.method == "POST":
         name, color = request.form.get("app_name", "").strip()[:60], request.form.get("accent_color", "")
-        if not name or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
-            flash("Bitte Anwendungsname und Akzentfarbe (#RRGGBB) angeben.", "error")
+        postcode = request.form.get("weather_postcode", "").strip()
+        if not name or not re.fullmatch(r"#[0-9a-fA-F]{6}", color) or (postcode and not re.fullmatch(r"\d{5}", postcode)):
+            flash("Bitte Anwendungsname, Akzentfarbe und gegebenenfalls eine gültige Postleitzahl angeben.", "error")
         else:
             S.set_("app_name", name)
             S.set_("accent_color", color)
+            S.set_("weather_postcode", postcode)
             S.set_("registration_enabled", "1" if request.form.get("registration") == "1" else "0")
             Session.commit()
             flash("Konfiguration gespeichert.", "ok")
         return redirect(url_for("admin.config"))
     return render_template("admin_config.html", c={"app_name": S.get("app_name"), "accent": S.get("accent_color"),
+                                                    "weather_postcode": S.get("weather_postcode"),
                                                     "reg": S.get("registration_enabled") == "1"})
 
 
