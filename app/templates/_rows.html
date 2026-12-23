@@ -4,7 +4,7 @@
 <tbody>
 {% for e, r in rows %}
 <tr>
-  <td>{% if e.due_date %}<strong class="{{ 'tag take' if today and e.due_date < today and r.status != 'done' else 'tag' }}">{{ e.due_date|ddate }}</strong>{% else %}<span class="muted">–</span>{% endif %}<>
+  <td>{% if e.due_date %}<strong class="{{ 'tag take' if today and e.due_date < today and r.status != 'done' else 'tag' }}">{{ e.due_date|ddate }}</strong>{% else %}<span class="muted">–</span>{% endif %}</td>
   <td>{{ e.contact.display }}</td>
   <td><a href="{{ url_for('admin.support_entry', eid=e.id) if support else url_for('main.entry_detail', eid=e.id) }}">{{ e.label }}</a></td>
   <td><span class="tag {{ e.direction }}">{{ 'Verliehen' if e.direction == 'give' else 'Geliehen' }}</span></td>

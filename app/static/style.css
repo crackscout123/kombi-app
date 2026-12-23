@@ -44,6 +44,11 @@ th{font-size:.82rem;color:var(--muted);text-transform:uppercase}.num{text-align:
 .subnav{display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1rem}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:0}dt{color:var(--muted)}dd{margin:0}
 .code{font-size:1.6rem;letter-spacing:.2em}
+.start-hero{min-height:280px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;margin:0 0 1.25rem;padding:2rem 1rem;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 20%,var(--card)),var(--card));border:1px solid var(--line);border-radius:14px}
+.greeting{font-size:clamp(1.5rem,4vw,2.4rem);font-weight:700}
+.start-time{font-size:clamp(4rem,12vw,7rem);line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums;margin:.15rem 0}
+.start-date{font-size:clamp(1.1rem,3vw,1.5rem);color:var(--muted)}
+.start-weather{margin-top:1rem;font-size:1.05rem}.weather-temp{font-size:1.35rem;font-weight:700;margin-right:.5rem}
 
 .hidden{position:relative;color:transparent;user-select:none}
 

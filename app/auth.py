@@ -56,7 +56,7 @@ def start_session(user):
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if g.user:
-        return redirect(url_for("main.dashboard"))
+        return redirect(url_for("main.startpage"))
     if request.method == "POST":
         ident = request.form.get("login", "").strip().lower()[:255]
         k_ip, k_u = f"login:ip:{client_ip()}", f"login:u:{ident}"
@@ -66,7 +66,7 @@ def login():
         ok = verify_password(u.password_hash if u else None, request.form.get("password", ""))
         if u and ok and u.active:
             start_session(u)
-            return redirect(url_for("main.dashboard"))
+            return redirect(url_for("main.startpage"))
         rate_hit(k_ip); rate_hit(k_u)
         flash("Anmeldung fehlgeschlagen oder Konto gesperrt.", "error")
     return render_template("login.html")

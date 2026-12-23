@@ -2,6 +2,13 @@
 {% block content %}
 <h1>Einstellungen</h1>
 {% if me.must_change_password %}<div class="flash error">Bitte ändere dein vorläufiges Passwort.</div>{% endif %}
+<div class="card"><h2>Wetter auf der Startseite</h2>
+<form method="post" action="{{ url_for('main.save_weather_postcode') }}" class="form narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Deutsche Postleitzahl<input name="weather_postcode" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" value="{{ weather_postcode }}" placeholder="z. B. 10115"></label>
+  <button class="btn">Speichern</button>
+</form></div>
+
 <div class="card"><h2>Passwort ändern</h2>
 <form method="post" action="{{ url_for('main.change_password') }}" class="form narrow">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

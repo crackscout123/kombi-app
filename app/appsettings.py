@@ -5,6 +5,7 @@ from . import util
 DEFAULTS = {
     "app_name": "Kombi",
     "accent_color": "#2563eb",
+    "weather_postcode": "",
     "registration_enabled": "0",
     "max_kombi_cents": "0",  # v2: 0 = kein Limit
     "smtp_host": "", "smtp_port": "587", "smtp_user": "", "smtp_from": "",

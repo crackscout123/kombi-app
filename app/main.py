@@ -1,12 +1,17 @@
 import re
 import secrets
+import json
+import time
+from urllib.parse import urlencode
+from urllib.request import urlopen
 from datetime import timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 from sqlalchemy import select
 
-from . import engine as eng, loanstock, paycash, services as svc, util
+from . import appsettings as S, engine as eng, loanstock, paycash, services as svc, util
 from .db import Session
 from .models import Contact, Entry, Payment, SupportGrant, SupportLog, WeekOverride
 from .security import (check_new_password, client_ip, hash_password, login_required, sha256, verify_password)
@@ -53,9 +58,80 @@ def _int_arg(name):
     except ValueError:
         return None
 
+# ---------------------------------------------------------------- Startseite
+BERLIN = ZoneInfo("Europe/Berlin")
+WEATHER_CACHE = {}
+
+
+def _weather_description(code):
+    code = int(code or -1)
+    if code == 0:
+        return "Klar"
+    if code in (1, 2):
+        return "Überwiegend klar"
+    if code == 3:
+        return "Bewölkt"
+    if code in (45, 48):
+        return "Neblig"
+    if code in (51, 53, 55, 56, 57):
+        return "Nieselregen"
+    if code in (61, 63, 65, 66, 67):
+        return "Regen"
+    if code in (71, 73, 75, 77):
+        return "Schnee"
+    if code in (80, 81, 82):
+        return "Regenschauer"
+    if code in (85, 86):
+        return "Schneeschauer"
+    if code in (95, 96, 99):
+        return "Gewitter"
+    return "Wetterlage"
+
+
+def get_weather(postcode):
+    postcode = (postcode or "").strip()
+    if not re.fullmatch(r"\d{5}", postcode):
+        return None
+    cached = WEATHER_CACHE.get(postcode)
+    if cached and cached["expires"] > time.time():
+        return cached["data"]
+    try:
+        geo_url = "https://geocoding-api.open-meteo.com/v1/search?" + urlencode({
+            "name": postcode, "count": 1, "language": "de", "countryCode": "DE",
+        })
+        with urlopen(geo_url, timeout=4) as response:
+            geo = json.loads(response.read().decode("utf-8"))
+        result = (geo.get("results") or [None])[0]
+        if not result:
+            raise ValueError("Postleitzahl nicht gefunden")
+        weather_url = "https://api.open-meteo.com/v1/forecast?" + urlencode({
+            "latitude": result["latitude"],
+            "longitude": result["longitude"],
+            "current": "temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m",
+            "timezone": "Europe/Berlin",
+        })
+        with urlopen(weather_url, timeout=4) as response:
+            weather = json.loads(response.read().decode("utf-8"))
+        current = weather["current"]
+        data = {
+            "place": result.get("name") or postcode,
+            "temperature": round(float(current["temperature_2m"])),
+            "description": _weather_description(current.get("weather_code")),
+        }
+        WEATHER_CACHE[postcode] = {"expires": time.time() + 900, "data": data}
+        return data
+    except Exception:
+        return None
+
+
+@bp.get("/")
+@login_required
+def startpage():
+    return render_template("startpage.html", support=False,
+                           weather=get_weather(S.get("weather_postcode")))
 
 # ---------------------------------------------------------------- Dashboard
-@bp.get("/")
+@bp.get("/dashboard")
 @login_required
 def dashboard():
     direction = request.args.get("richtung") if request.args.get("richtung") in DIRECTIONS else None
@@ -473,6 +549,7 @@ def _settings_page(code=None):
     log = Session.scalars(select(SupportLog).where(SupportLog.user_id == g.user.id)
                           .order_by(SupportLog.id.desc()).limit(50)).all()
     return render_template("settings.html", grant=_active_grant(g.user.id), log=log, new_code=code,
+                           weather_postcode=S.get("weather_postcode"),
                            EVENTS={"grant_created": "Freigabecode erzeugt", "grant_revoked": "Freigabecode widerrufen",
                                    "access_ok": "Support-Zugriff gestartet", "access_failed": "Fehlversuch mit Code",
                                    "access_ended": "Support-Zugriff beendet"})
@@ -482,6 +559,20 @@ def _settings_page(code=None):
 @login_required
 def settings():
     return _settings_page()
+
+
+@bp.post("/settings/weather")
+@login_required
+def save_weather_postcode():
+    postcode = (request.form.get("weather_postcode") or "").strip()
+    if postcode and not re.fullmatch(r"\d{5}", postcode):
+        flash("Bitte eine gültige deutsche Postleitzahl mit fünf Ziffern eingeben.", "error")
+        return redirect(url_for("main.settings"))
+    S.set_("weather_postcode", postcode)
+    Session.commit()
+    WEATHER_CACHE.pop(postcode, None)
+    flash("Postleitzahl für das Wetter gespeichert.", "ok")
+    return redirect(url_for("main.settings"))
 
 
 @bp.post("/settings/password")
