@@ -15,7 +15,20 @@
   <div class="start-weather muted">Keine Postleitzahl hinterlegt</div>
   {% endif %}
 </section>
-<div class="row">
-  <a class="btn" href="{{ url_for('main.dashboard') }}">Dashboard</a>
-</div>
+<section class="cards">
+  <div class="row">
+    <a class="btn" href="{{ url_for('main.dashboard') }}">Dashboard</a>
+    <a class="btn" href="{{ url_for('main.entry_new') }}">Neue Leihe</a>
+    <a class="btn" href="{{ url_for('v2.cash_new', typ='in') }}">Neue Einnahme</a>
+    <a class="btn" href="{{ url_for('main.contacts') }}">Kontakte</a>
+  </div>
+</section>
+
+<section class="start-hero" aria-label="Timer">
+  <div class="greeting" id="greeting">Countdown</div>
+  <div class="start-date" id="start-date">Noch x Monate, x Wochen, x Tage (total Tage)</div>
+  
+  
+</section>
+
 {% endblock %}
