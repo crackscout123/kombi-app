@@ -1,0 +1,95 @@
+{% extends "base.html" %}{% block title %}Notizen{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='notes.css', v=1) }}">
+<div class="notes">
+  <aside class="n-folders">
+    <a class="{{ '' if fid else 'on' }}" href="{{ url_for('notes.index') }}">Alle Notizen</a>
+    {% for f in folders %}
+      <a class="{{ 'on' if fid == f.id }}" href="{{ url_for('notes.index', folder=f.id) }}">📁 {{ f.name }}</a>
+    {% endfor %}
+    <form method="post" action="{{ url_for('notes.folder_new') }}" class="n-newfolder">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input name="name" placeholder="Neuer Ordner" maxlength="80" required>
+    </form>
+    {% if fid %}
+    <form method="post" action="{{ url_for('notes.folder_delete', fid=fid) }}" data-confirm="Ordner löschen? Notizen bleiben erhalten.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="link">Ordner löschen</button>
+    </form>
+    {% endif %}
+  </aside>
+
+  <section class="n-list">
+    <form method="get" class="n-search">
+      {% if fid %}<input type="hidden" name="folder" value="{{ fid }}">{% endif %}
+      <input type="search" name="q" value="{{ q }}" placeholder="Suchen">
+    </form>
+    <form method="post" action="{{ url_for('notes.new') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="folder_id" value="{{ fid or '' }}">
+      <button class="btn">+ Neue Notiz</button>
+    </form>
+    <ul>
+      {% for n in notes %}
+      <li class="{{ 'on' if cur and cur.id == n.id }}">
+        <a href="{{ url_for('notes.index', n=n.id, folder=fid, q=q or None) }}">
+          <b>{{ '📌 ' if n.pinned }}{{ n.title or 'Ohne Titel' }}</b>
+          <small>{{ n.updated_at|dtime }} · {{ (n.body or '')[:60] }}</small>
+        </a>
+      </li>
+      {% else %}<li class="muted">Keine Notizen.</li>{% endfor %}
+    </ul>
+  </section>
+
+  <section class="n-editor">
+  {% if cur %}
+    <div class="n-bar" id="n-toolbar">
+      <button type="button" data-fmt="h">H</button>
+      <button type="button" data-fmt="b"><b>B</b></button>
+      <button type="button" data-fmt="i"><i>I</i></button>
+      <button type="button" data-fmt="ul">• Liste</button>
+      <button type="button" data-fmt="todo">☐ Checkliste</button>
+      <button type="button" id="n-toggle">Vorschau</button>
+      <span id="n-status" class="muted"></span>
+    </div>
+    <input id="n-title" data-id="{{ cur.id }}" data-save="{{ url_for('notes.save', nid=cur.id) }}"
+           maxlength="200" value="{{ cur.title }}" placeholder="Titel">
+    <textarea id="n-body" maxlength="100000">{{ cur.body }}</textarea>
+    <div id="n-preview" class="n-preview" hidden></div>
+
+    <div class="row">
+      <form method="post" action="{{ url_for('notes.move', nid=cur.id) }}" class="row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select name="folder_id">
+          <option value="">Kein Ordner</option>
+          {% for f in folders %}<option value="{{ f.id }}" {{ 'selected' if cur.folder_id == f.id }}>{{ f.name }}</option>{% endfor %}
+        </select>
+        <button class="btn ghost">Verschieben</button>
+      </form>
+      <form method="post" action="{{ url_for('notes.pin', nid=cur.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn ghost">{{ 'Lösen' if cur.pinned else 'Anheften' }}</button>
+      </form>
+      <form method="post" action="{{ url_for('notes.delete', nid=cur.id) }}" data-confirm="Notiz löschen?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn ghost">Löschen</button>
+      </form>
+    </div>
+
+    <details class="n-versions">
+      <summary>Frühere Versionen ({{ cur.versions|length }})</summary>
+      {% for v in cur.versions %}
+      <form method="post" action="{{ url_for('notes.restore', nid=cur.id, vid=v.id) }}" class="row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <span>{{ v.created_at|dtime }} – {{ (v.title or 'Ohne Titel')[:40] }}: {{ v.body[:50] }}</span>
+        <button class="btn ghost">Wiederherstellen</button>
+      </form>
+      {% else %}<p class="muted">Noch keine Versionen.</p>{% endfor %}
+    </details>
+  {% else %}
+    <p class="muted">Wähle oder erstelle eine Notiz.</p>
+  {% endif %}
+  </section>
+</div>
+<script src="{{ url_for('static', filename='notes.js', v=1) }}" defer></script>
+{% endblock %}
