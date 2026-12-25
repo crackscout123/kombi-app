@@ -4,6 +4,7 @@
 <form method="post" id="entry-form" class="card form" data-preview="{{ url_for('main.entry_preview') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="confirm_max" value="{{ confirm_stage|default(0) }}">
+  <div id="alert-preview" data-url="{{ url_for('alerts.preview', scope='loan') }}" data-scope="loan" aria-live="polite"></div>
   {% if not edit %}<input type="hidden" name="category" value="money">{% endif %}
   <div class="grid2">
     <label>Richtung

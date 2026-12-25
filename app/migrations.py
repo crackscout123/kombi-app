@@ -68,12 +68,26 @@ def m0007_entry_due_date(conn):
         conn.execute(text("ALTER TABLE entries ADD COLUMN due_date DATE"))
 
 
+def m0008_alerts(conn):
+    """Zeitlich begrenzte und dauerhafte Benutzer-Alerts mit Bedingungen."""
+    Base.metadata.create_all(conn)
+
+
+def m0009_alert_levels(conn):
+    """Farb- und Bedeutungsstufen für Alerts."""
+    cols = {c["name"] for c in inspect(conn).get_columns("alerts")}
+    if "level" not in cols:
+        conn.execute(text("ALTER TABLE alerts ADD COLUMN level VARCHAR(10) NOT NULL DEFAULT 'info'"))
+
+
 MIGRATIONS = [("0001_baseline", m0001_baseline), ("0002_v2", m0002_v2),
               ("0003_cashflow_personal", m0003_cashflow_personal),
               ("0004_cash_contact", m0004_cash_contact),
               ("0005_fractional_quantities", m0005_fractional_quantities),
               ("0006_cashflow_fractional_pieces", m0006_cashflow_fractional_pieces),
-              ("0007_entry_due_date", m0007_entry_due_date)]
+              ("0007_entry_due_date", m0007_entry_due_date),
+              ("0008_alerts", m0008_alerts),
+              ("0009_alert_levels", m0009_alert_levels)]
 
 
 def run(engine):

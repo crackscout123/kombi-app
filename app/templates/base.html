@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <title>{% block title %}{% endblock %} – {{ app_name }}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 <link rel="stylesheet" href="{{ url_for('theme', v=accent_v) }}">
@@ -21,7 +22,8 @@
     <a href="{{ url_for('main.dashboard') }}">Dashboard</a>
     <a href="{{ url_for('main.entry_new') }}">Neue Leihe</a>
     <a href="{{ url_for('v2.cashflow') }}">Cashflow</a>
-	<a href="{{ url_for('inventory.index') }}">Inventar</a>
+    <a href="{{ url_for('inventory.index') }}">Inventar</a>
+    <a href="{{ url_for('main.alerts') }}">Alerts</a>
     <a href="{{ url_for('raffle.index') }}">Verlosungen</a>
     <a href="{{ url_for('main.contacts') }}">Kontakte</a>
     <a href="{{ url_for('audit.index') }}">Protokoll</a>
@@ -40,6 +42,7 @@
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
-<script src="{{ url_for('static', filename='app.js', v=3) }}" defer></script>
+<div id="alert-toast-stack" class="alert-toast-stack" hidden></div>
+<script src="{{ url_for('static', filename='app.js', v=8) }}" defer></script>
 </body>
 </html>

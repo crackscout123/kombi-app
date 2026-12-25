@@ -144,6 +144,30 @@ class Setting(Base):
     value: Mapped[str] = mapped_column(Text, default="")
 
 
+class Alert(Base):
+    __tablename__ = "alerts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    text: Mapped[str] = mapped_column(String(500))
+    level: Mapped[str] = mapped_column(String(10), default="info")
+    scope: Mapped[str] = mapped_column(String(20), index=True)  # system|page|cashflow|loan
+    page_key: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    permanent: Mapped[bool] = mapped_column(Boolean, default=True)
+    starts_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    ends_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    eur_operator: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    eur_value1_cents: Mapped[Optional[int]] = mapped_column(BIG, nullable=True)
+    eur_value2_cents: Mapped[Optional[int]] = mapped_column(BIG, nullable=True)
+    quantity_operator: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    quantity_value1: Mapped[Optional[Decimal]] = mapped_column(QuantityType(), nullable=True)
+    quantity_value2: Mapped[Optional[Decimal]] = mapped_column(QuantityType(), nullable=True)
+    stock_mode: Mapped[str] = mapped_column(String(12), default="all")  # all|include|exclude
+    stock_item_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class Token(Base):
     __tablename__ = "tokens"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

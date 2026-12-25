@@ -1,0 +1,79 @@
+{% extends "base.html" %}{% block title %}Alert bearbeiten{% endblock %}
+{% block content %}
+<h1>Alert bearbeiten</h1>
+<form method="post" class="card form" id="alert-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="grid2">
+    <label>Titel<input name="title" maxlength="120" required value="{{ rule.title }}"></label>
+    <label>Alert-Stufe
+      <select name="level">
+        <option value="note" {{ 'selected' if rule.level == 'note' }}>Notiz (blau)</option>
+        <option value="info" {{ 'selected' if rule.level == 'info' }}>Info (grün)</option>
+        <option value="warning" {{ 'selected' if rule.level == 'warning' }}>Warnung (orange)</option>
+        <option value="alarm" {{ 'selected' if rule.level == 'alarm' }}>Alarm (rot)</option>
+      </select></label>
+  </div>
+  <div class="grid2">
+    <label>Anwendungsbereich
+      <select name="scope">
+        <option value="system" {{ 'selected' if rule.scope == 'system' }}>Systemweit</option>
+        <option value="page" {{ 'selected' if rule.scope == 'page' }}>Seite</option>
+        <option value="cashflow" {{ 'selected' if rule.scope == 'cashflow' }}>Cashflow-Eintrag</option>
+        <option value="loan" {{ 'selected' if rule.scope == 'loan' }}>Leihgabe</option>
+      </select></label>
+  </div>
+  <label>Nachricht<textarea name="text" maxlength="500" required rows="3">{{ rule.text }}</textarea></label>
+  <label>Seite
+    <select name="page_key">
+      <option value="">– Seite wählen –</option>
+      {% for key, label in [('main.startpage','Startseite'),('main.dashboard','Dashboard'),('main.entry_new','Neue Leihgabe'),('v2.cashflow','Cashflow'),('v2.cash_new','Neuer Cashflow-Eintrag'),('inventory.index','Inventar'),('main.contacts','Kontakte')] %}
+      <option value="{{ key }}" {{ 'selected' if rule.page_key == key }}>{{ label }}</option>
+      {% endfor %}
+    </select></label>
+  <div class="grid2">
+    <label>Betrag-Bedingung
+      <select name="eur_operator">
+        <option value="">Keine EUR-Bedingung</option>
+        {% for value, label in operators.items() %}<option value="{{ value }}" {{ 'selected' if rule.eur_operator == value }}>{{ label }}</option>{% endfor %}
+      </select></label>
+    <div>
+      <label>EUR-Wert 1<input name="eur_value1" inputmode="decimal" value="{{ rule.eur_value1_cents|eur if rule.eur_value1_cents is not none else '' }}"></label>
+      <label>EUR-Wert 2 (nur „zwischen“)<input name="eur_value2" inputmode="decimal" value="{{ rule.eur_value2_cents|eur if rule.eur_value2_cents is not none else '' }}"></label>
+    </div>
+  </div>
+  <div class="grid2">
+    <label>Mengen-Bedingung
+      <select name="quantity_operator">
+        <option value="">Keine Mengen-Bedingung</option>
+        {% for value, label in operators.items() %}<option value="{{ value }}" {{ 'selected' if rule.quantity_operator == value }}>{{ label }}</option>{% endfor %}
+      </select></label>
+    <div>
+      <label>Menge 1 in g<input name="quantity_value1" inputmode="decimal" value="{{ rule.quantity_value1|quantity if rule.quantity_value1 is not none else '' }}"></label>
+      <label>Menge 2 in g (nur „zwischen“)<input name="quantity_value2" inputmode="decimal" value="{{ rule.quantity_value2|quantity if rule.quantity_value2 is not none else '' }}"></label>
+    </div>
+  </div>
+  <div class="grid2">
+    <label>Bestand
+      <select name="stock_mode">
+        <option value="all" {{ 'selected' if rule.stock_mode == 'all' }}>Alle Artikel</option>
+        <option value="include" {{ 'selected' if rule.stock_mode == 'include' }}>Nur diesen Artikel</option>
+        <option value="exclude" {{ 'selected' if rule.stock_mode == 'exclude' }}>Diesen Artikel ausschließen</option>
+      </select></label>
+    <label>Artikel
+      <select name="stock_item_id">
+        <option value="">– kein Artikel –</option>
+        {% for item in stock_items %}<option value="{{ item.id }}" {{ 'selected' if rule.stock_item_id == item.id }}>{{ item.name }}</option>{% endfor %}
+      </select></label>
+  </div>
+  <div class="grid2">
+    <label>Anzeigen ab (optional)<input type="datetime-local" name="starts_at" value="{{ rule.starts_at.strftime('%Y-%m-%dT%H:%M') if rule.starts_at else '' }}"></label>
+    <label>Endet am<input type="datetime-local" name="ends_at" value="{{ rule.ends_at.strftime('%Y-%m-%dT%H:%M') if rule.ends_at else '' }}"></label>
+    <p><label><input type="radio" name="duration" value="permanent" {{ 'checked' if rule.permanent }}> Dauerhaft aktiv</label></p>
+    <p><label><input type="radio" name="duration" value="limited" {{ 'checked' if not rule.permanent }}> Zeitlich begrenzt</label></p>
+  </div>
+  <div class="row">
+    <button class="btn">Änderungen speichern</button>
+    <a class="btn ghost" href="{{ url_for('alerts.manage') }}">Abbrechen</a>
+  </div>
+</form>
+{% endblock %}

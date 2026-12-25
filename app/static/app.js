@@ -57,7 +57,7 @@
   });
 
   var ef = document.getElementById('entry-form');
-  if (ef) {
+  if (ef && ef.elements.category && ef.elements.cap_type && ef.elements.direction) {
     var out = document.getElementById('preview');
     var update = function () {
       var item = ef.elements.category.value === 'item';
@@ -101,5 +101,166 @@
     var dep = debounce(upd, 250);
     pf.addEventListener('input', dep); pf.addEventListener('change', dep);
     upd();
+  }
+
+  var alertPreview = document.getElementById('alert-preview');
+  if (alertPreview) {
+    var previewForm = alertPreview.closest('form');
+    var previewAlerts = [];
+    var previewIndex = 0;
+    var previewTimer = null;
+
+    function renderAlertPreview() {
+      if (!previewAlerts.length) {
+        alertPreview.textContent = '';
+        alertPreview.hidden = true;
+        return;
+      }
+      alertPreview.hidden = false;
+      if (previewIndex >= previewAlerts.length) previewIndex = 0;
+      var item = previewAlerts[previewIndex];
+      var previewLevel = item.level || 'info';
+      alertPreview.className = 'alert-preview alert-preview-' + previewLevel;
+        alertPreview.innerHTML =
+          '<strong>' + escapeAlertText(item.title) + '</strong>' +
+          '<p>' + escapeAlertText(item.text) + '</p>' +
+          '<div '+(previewAlerts.length < 2 ? 'hidden ' : '')+'class="alert-toast-nav">' +
+            '<button type="button" id="preview-prev"' + (previewAlerts.length < 2 ? ' disabled' : '') + '>←</button>' +
+            '<span class="alert-toast-count">' + (previewIndex + 1) + ' / ' + previewAlerts.length + '</span>' +
+            '<button type="button" id="preview-next"' + (previewAlerts.length < 2 ? ' disabled' : '') + '>→</button>' +
+          '</div>';
+
+      document.getElementById('preview-prev').addEventListener('click', function () {
+        previewIndex -= 1;
+        if (previewIndex < 0) previewIndex = previewAlerts.length - 1;
+        renderAlertPreview();
+      });
+      document.getElementById('preview-next').addEventListener('click', function () {
+        previewIndex += 1;
+        if (previewIndex >= previewAlerts.length) previewIndex = 0;
+        renderAlertPreview();
+      });
+    }
+
+    function escapeAlertText(value) {
+      var div = document.createElement('div');
+      div.textContent = value || '';
+      return div.innerHTML;
+    }
+
+    function loadAlertPreview() {
+      if (!previewForm) return;
+      var p = new URLSearchParams();
+      ['amount', 'stock_item_id'].forEach(function (name) {
+        var el = previewForm.elements[name];
+        if (el && el.value) p.append(name, el.value);
+      });
+      var categoryEl = previewForm.elements.category;
+      var isItem = categoryEl ? categoryEl.value === 'item' : alertPreview.dataset.scope === 'loan';
+      var quantityEl = previewForm.elements.quantity;
+      var stockQtyEl = previewForm.elements.stock_qty;
+      var piecesEl = previewForm.elements.pieces;
+      if (isItem && quantityEl && quantityEl.value) p.append('quantity', quantityEl.value);
+      if (!isItem && stockQtyEl && stockQtyEl.value) p.append('quantity', stockQtyEl.value);
+      if (piecesEl && piecesEl.value) p.append('quantity', piecesEl.value);
+      fetch(alertPreview.dataset.url + '?' + p.toString(), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          previewAlerts = d.alerts || [];
+          if (previewIndex >= previewAlerts.length) previewIndex = 0;
+          renderAlertPreview();
+        })
+        .catch(function () {});
+    }
+
+    function laterAlertPreview() {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(loadAlertPreview, 250);
+    }
+    ['amount', 'pieces', 'quantity', 'stock_qty', 'stock_item_id', 'category', 'direction'].forEach(function (name) {
+      var el = previewForm.elements[name];
+      if (el) {
+        el.addEventListener('input', laterAlertPreview);
+        el.addEventListener('change', laterAlertPreview);
+      }
+    });
+    loadAlertPreview();
+  }
+
+  var toastStack = document.getElementById('alert-toast-stack');
+  if (toastStack) {
+    var alerts = [];
+    var alertIndex = 0;
+
+    function renderAlert() {
+      if (!alerts.length) {
+        toastStack.hidden = true;
+        toastStack.innerHTML = '';
+        return;
+      }
+      if (alertIndex >= alerts.length) alertIndex = 0;
+      if (alertIndex < 0) alertIndex = alerts.length - 1;
+      var alert = alerts[alertIndex];
+      toastStack.hidden = false;
+      toastStack.innerHTML =
+        '<div class="alert-toast alert-toast-' + (alert.level || 'info') + '">' +
+          '<strong>' + escapeAlertText(alert.title) + '</strong>' +
+          '<p>' + escapeAlertText(alert.text) + '</p>' +
+          '<div '+(alerts.length < 2 ? 'hidden ' : '')+'class="alert-toast-nav">' +
+            '<button type="button" id="alert-prev"' + (alerts.length < 2 ? ' disabled' : '') + ' aria-label="Vorheriger Alert">←</button>' +
+            '<span class="alert-toast-count">' + (alertIndex + 1) + ' / ' + alerts.length +
+              (alerts.length > 1 ? ' · weitere Alerts' : '') + '</span>' +
+            '<button type="button" id="alert-next"' + (alerts.length < 2 ? ' disabled' : '') + ' aria-label="Nächster Alert">→</button>' +
+          '</div>' +
+          '<button type="button" id="alert-dismiss" class="alert-dismiss" aria-label="Alert schließen">×</button>' +
+        '</div>';
+      document.getElementById('alert-prev').addEventListener('click', function () {
+        alertIndex -= 1;
+        renderAlert();
+      });
+      document.getElementById('alert-next').addEventListener('click', function () {
+        alertIndex += 1;
+        renderAlert();
+      });
+      document.getElementById('alert-dismiss').addEventListener('click', function () {
+        dismissAlert(alert.id);
+      });
+    }
+
+    function escapeAlertText(value) {
+      var div = document.createElement('div');
+      div.textContent = value || '';
+      return div.innerHTML;
+    }
+
+    function loadAlerts() {
+      fetch('/alerts/active', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          alerts = data.alerts || [];
+          renderAlert();
+        })
+        .catch(function () {});
+    }
+
+    function dismissAlert(id) {
+      var token = document.querySelector('meta[name="csrf-token"]');
+      fetch('/alerts/' + id + '/dismiss', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'X-CSRF-Token': token ? token.getAttribute('content') : ''
+        },
+        body: ''
+      }).then(function () {
+        alerts.splice(alertIndex, 1);
+        if (alertIndex >= alerts.length) alertIndex = Math.max(0, alerts.length - 1);
+        renderAlert();
+      }).catch(function () {});
+    }
+
+    loadAlerts();
+    window.setInterval(loadAlerts, 30000);
   }
 })();

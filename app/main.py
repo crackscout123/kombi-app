@@ -2,8 +2,9 @@ import re
 import secrets
 import json
 import time
+import logging
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from datetime import timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -16,6 +17,7 @@ from .db import Session
 from .models import Contact, Entry, Payment, SupportGrant, SupportLog, WeekOverride
 from .security import (check_new_password, client_ip, hash_password, login_required, sha256, verify_password)
 from .util import fmt_quantity, parse_date, parse_eur, parse_int, parse_quantity, today_berlin, utcnow
+from .alerts import match_entry
 
 bp = Blueprint("main", __name__)
 RELATIONS = {"friend": "Freund", "family": "Familie", "work": "Arbeit", "other": "Anderes"}
@@ -61,6 +63,7 @@ def _int_arg(name):
 # ---------------------------------------------------------------- Startseite
 BERLIN = ZoneInfo("Europe/Berlin")
 WEATHER_CACHE = {}
+log = logging.getLogger("kombi")
 
 
 def _weather_description(code):
@@ -96,31 +99,42 @@ def get_weather(postcode):
     if cached and cached["expires"] > time.time():
         return cached["data"]
     try:
-        geo_url = "https://geocoding-api.open-meteo.com/v1/search?" + urlencode({
-            "name": postcode, "count": 1, "language": "de", "countryCode": "DE",
+        geo_url = "https://nominatim.openstreetmap.org/search?" + urlencode({
+            "postalcode": postcode, "country": "DE", "format": "json",
+            "addressdetails": 1, "limit": 1,
         })
-        with urlopen(geo_url, timeout=4) as response:
+        geo_request = Request(
+            geo_url,
+            headers={"User-Agent": "Kombi-App/1.0", "Accept": "application/json"},
+        )
+        with urlopen(geo_request, timeout=5) as response:
             geo = json.loads(response.read().decode("utf-8"))
-        result = (geo.get("results") or [None])[0]
+        result = (geo or [None])[0]
         if not result:
-            raise ValueError("Postleitzahl nicht gefunden")
+            raise ValueError(f"Postleitzahl {postcode} nicht gefunden")
         weather_url = "https://api.open-meteo.com/v1/forecast?" + urlencode({
-            "latitude": result["latitude"],
-            "longitude": result["longitude"],
+            "latitude": result["lat"],
+            "longitude": result["lon"],
             "current": "temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m",
             "timezone": "Europe/Berlin",
         })
-        with urlopen(weather_url, timeout=4) as response:
+        weather_request = Request(
+            weather_url,
+            headers={"Accept": "application/json"},
+        )
+        with urlopen(weather_request, timeout=5) as response:
             weather = json.loads(response.read().decode("utf-8"))
         current = weather["current"]
+        address = result.get("address") or {}
         data = {
-            "place": result.get("name") or postcode,
+            "place": address.get("city") or address.get("town") or address.get("suburb") or result.get("name") or postcode,
             "temperature": round(float(current["temperature_2m"])),
             "description": _weather_description(current.get("weather_code")),
         }
         WEATHER_CACHE[postcode] = {"expires": time.time() + 900, "data": data}
         return data
-    except Exception:
+    except Exception as exc:
+        log.warning("Wetterdaten für Postleitzahl %s konnten nicht geladen werden: %s", postcode, exc)
         return None
 
 
@@ -131,7 +145,11 @@ def startpage():
     return render_template("startpage.html", support=False,
                            weather=get_weather(postcode),
                            weather_postcode=postcode)
-
+# ---------------------------------------------------------------- Dashboard
+@bp.get("/alerts")
+@login_required
+def alerts():
+    return redirect(url_for("alerts.manage"))
 # ---------------------------------------------------------------- Dashboard
 @bp.get("/dashboard")
 @login_required
@@ -290,6 +308,12 @@ def entry_new():
         Session.flush()
         loanstock.sync(e, d["stock_item_id"], d["stock_qty"])
         Session.commit()
+        match_entry(
+            "loan",
+            amount_cents=e.principal_cents,
+            quantity=e.quantity if e.category == "item" else d.get("stock_qty"),
+            stock_item_id=d.get("stock_item_id"),
+        )
         if warn:
             flash(warn, "warn")
         flash("Eintrag angelegt.", "ok")
@@ -328,6 +352,12 @@ def entry_edit(eid):
         paycash.sync_entry(e)
         loanstock.sync(e, d["stock_item_id"], d["stock_qty"])
         Session.commit()
+        match_entry(
+            "loan",
+            amount_cents=e.principal_cents,
+            quantity=e.quantity if e.category == "item" else d.get("stock_qty"),
+            stock_item_id=d.get("stock_item_id"),
+        )
         if warn:
             flash(warn, "warn")
         flash("Eintrag gespeichert. Der Saldo wurde neu berechnet.", "ok")

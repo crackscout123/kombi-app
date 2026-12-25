@@ -1,0 +1,131 @@
+{% extends "base.html" %}{% block title %}Alerts{% endblock %}
+{% block content %}
+<h1>Alerts verwalten</h1>
+
+<form method="post" class="card form" id="alert-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="grid2">
+    <label>Titel<input name="title" maxlength="120" required placeholder="z. B. Großer Einkauf"></label>
+    <label>Alert-Stufe
+      <select name="level">
+        <option value="note">Notiz (blau)</option>
+        <option value="info" selected>Info (grün)</option>
+        <option value="warning">Warnung (orange)</option>
+        <option value="alarm">Alarm (rot)</option>
+      </select></label>
+  </div>
+  <div class="grid2">
+    <label>Anwendungsbereich
+      <select name="scope">
+        <option value="system">Systemweit</option>
+        <option value="page">Seite</option>
+        <option value="cashflow">Cashflow-Eintrag</option>
+        <option value="loan">Leihgabe</option>
+      </select></label>
+  </div>
+  <label>Nachricht<textarea name="text" maxlength="500" required rows="3" placeholder="Der Alerttext, der angezeigt wird"></textarea></label>
+
+  <label id="page-key-row">Seite
+    <select name="page_key">
+      <option value="">– Seite wählen –</option>
+      <option value="main.startpage">Startseite</option>
+      <option value="main.dashboard">Dashboard</option>
+      <option value="main.entry_new">Neue Leihgabe</option>
+      <option value="v2.cashflow">Cashflow</option>
+      <option value="v2.cash_new">Neuer Cashflow-Eintrag</option>
+      <option value="inventory.index">Inventar</option>
+      <option value="main.contacts">Kontakte</option>
+    </select></label>
+
+  <div class="grid2">
+    <label>Betrag-Bedingung
+      <select name="eur_operator">
+        <option value="">Keine EUR-Bedingung</option>
+        {% for value, label in operators.items() %}
+        <option value="{{ value }}">{{ label }}</option>
+        {% endfor %}
+      </select></label>
+    <div>
+      <label>EUR-Wert 1<input name="eur_value1" inputmode="decimal" placeholder="0,00"></label>
+      <label>EUR-Wert 2 (nur „zwischen“)<input name="eur_value2" inputmode="decimal" placeholder="100,00"></label>
+    </div>
+  </div>
+  <div class="grid2">
+    <label>Mengen-Bedingung
+      <select name="quantity_operator">
+        <option value="">Keine Mengen-Bedingung</option>
+        {% for value, label in operators.items() %}
+        <option value="{{ value }}">{{ label }}</option>
+        {% endfor %}
+      </select></label>
+    <div>
+      <label>Menge 1 in g<input name="quantity_value1" inputmode="decimal" placeholder="0,00"></label>
+      <label>Menge 2 in g (nur „zwischen“)<input name="quantity_value2" inputmode="decimal" placeholder="100,00"></label>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <label>Bestand
+      <select name="stock_mode">
+        <option value="all">Alle Artikel</option>
+        <option value="include">Nur diesen Artikel</option>
+        <option value="exclude">Diesen Artikel ausschließen</option>
+      </select></label>
+    <label>Artikel
+      <select name="stock_item_id">
+        <option value="">– kein Artikel –</option>
+        {% for item in stock_items %}
+        <option value="{{ item.id }}">{{ item.name }}</option>
+        {% endfor %}
+      </select></label>
+  </div>
+
+  <div class="grid2">
+    <label>Anzeigen ab (optional)<input type="datetime-local" name="starts_at"></label>
+    <label>Endet am<input type="datetime-local" name="ends_at"></label> 
+    <p><label>Dauerhaft aktiv </label><input type="radio" name="duration" value="permanent" checked></p>
+    <p><label>Zeitlich begrenzt </label><input type="radio" name="duration" value="limited"></p>
+  </div>
+  <div class="row">
+    <button class="btn">Alert anlegen</button>
+  </div>
+</form>
+
+{% if rules %}
+<div class="tablewrap">
+  <table>
+    <thead><tr><th>Titel</th><th>Bereich</th><th>Gültigkeit</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for rule in rules %}
+    <tr>
+      <td><strong>{{ rule.title }}</strong><br><span class="muted">{{ rule.text }}</span></td>
+      <td>
+        {% if rule.scope == "cashflow" %}Cashflow
+        {% elif rule.scope == "loan" %}Leihgabe
+        {% elif rule.scope == "page" %}Seite: {{ rule.page_key }}
+        {% else %}Systemweit{% endif %}
+      </td>
+      <td>{% if rule.permanent %}Dauerhaft{% else %}bis {{ rule.ends_at|dtime }}{% endif %}</td>
+      <td><span class="tag {{ 'st-done' if rule.active else 'st-open' }}">{{ 'Aktiv' if rule.active else 'Deaktiviert' }}</span></td>
+      <td>
+        <div class="row">
+          <a class="btn small ghost" href="{{ url_for('alerts.edit', alert_id=rule.id) }}">Bearbeiten</a>
+          <form method="post" action="{{ url_for('alerts.toggle', alert_id=rule.id) }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn small ghost">{{ 'Deaktivieren' if rule.active else 'Aktivieren' }}</button>
+          </form>
+          <form method="post" action="{{ url_for('alerts.delete', alert_id=rule.id) }}" class="inline" data-confirm="Alert wirklich löschen?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn small danger">Löschen</button>
+          </form>
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty">Noch keine Alerts angelegt.</div>
+{% endif %}
+{% endblock %}

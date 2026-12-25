@@ -12,6 +12,7 @@ from .db import Session
 from .models import CashEntry, Contact
 from .security import admin_required, login_required
 from .util import fmt_eur, fmt_quantity, parse_date, parse_eur, parse_int, parse_quantity, today_berlin, fmt_date
+from .alerts import match_entry
 
 bp = Blueprint("v2", __name__)
 DIRS = {"in": "Einnahme", "out": "Ausgabe"}
@@ -311,6 +312,8 @@ def cash_new():
         inventory.sync_cash(e, sid)
         notes = raffle.apply_to_entry(e, request.form)
         Session.commit()
+        match_entry("cashflow", amount_cents=e.amount_cents, quantity=e.pieces, stock_item_id=sid)
+        match_entry("cashflow", amount_cents=e.amount_cents, quantity=e.pieces, stock_item_id=sid)
         if warn:
             flash(warn, "warn")
         flash("Eintrag gespeichert.", "ok")
