@@ -5,7 +5,7 @@ import time
 import logging
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -64,6 +64,59 @@ def _int_arg(name):
 BERLIN = ZoneInfo("Europe/Berlin")
 WEATHER_CACHE = {}
 log = logging.getLogger("kombi")
+
+
+def countdown_info(raw_date, today=None):
+    raw_date = (raw_date or "").strip()
+    if not raw_date:
+        return None
+    try:
+        target = date.fromisoformat(raw_date)
+    except ValueError:
+        return None
+    today = today or today_berlin()
+    total_days = (target - today).days
+    if total_days < 0:
+        return {"title": None, "target": target.isoformat(), "total_days": total_days,
+                "months": 0, "weeks": 0, "days": 0, "expired": True}
+
+    months = (target.year - today.year) * 12 + target.month - today.month
+    month_target = today
+    if months:
+        year = today.year + (today.month - 1 + months) // 12
+        month = (today.month - 1 + months) % 12 + 1
+        day = min(today.day, 28)
+        if month in (1, 3, 5, 7, 8, 10, 12):
+            day = min(today.day, 31)
+        elif month in (4, 6, 9, 11):
+            day = min(today.day, 30)
+        elif (month == 2 and ((year % 4 == 0 and year % 100 != 0) or year % 400 == 0)):
+            day = min(today.day, 29)
+        else:
+            day = min(today.day, 28)
+        month_target = date(year, month, day)
+    if month_target > target:
+        months -= 1
+        if months < 0:
+            months = 0
+        month_target = today
+        if months:
+            year = today.year + (today.month - 1 + months) // 12
+            month = (today.month - 1 + months) % 12 + 1
+            day = min(today.day, 28)
+            if month in (1, 3, 5, 7, 8, 10, 12):
+                day = min(today.day, 31)
+            elif month in (4, 6, 9, 11):
+                day = min(today.day, 30)
+            elif (month == 2 and ((year % 4 == 0 and year % 100 != 0) or year % 400 == 0)):
+                day = min(today.day, 29)
+            else:
+                day = min(today.day, 28)
+            month_target = date(year, month, day)
+    remaining = (target - month_target).days
+    weeks, days = divmod(remaining, 7)
+    return {"title": None, "target": target.isoformat(), "total_days": total_days,
+            "months": months, "weeks": weeks, "days": days, "expired": False}
 
 
 def _weather_description(code):
@@ -142,9 +195,13 @@ def get_weather(postcode):
 @login_required
 def startpage():
     postcode = S.get("weather_postcode")
+    countdown = countdown_info(S.get("countdown_date"))
+    if countdown:
+        countdown["title"] = (S.get("countdown_title") or "").strip()
     return render_template("startpage.html", support=False,
                            weather=get_weather(postcode),
-                           weather_postcode=postcode)
+                           weather_postcode=postcode,
+                           countdown=countdown)
 # ---------------------------------------------------------------- Dashboard
 @bp.get("/alerts")
 @login_required
@@ -582,6 +639,8 @@ def _settings_page(code=None):
                           .order_by(SupportLog.id.desc()).limit(50)).all()
     return render_template("settings.html", grant=_active_grant(g.user.id), log=log, new_code=code,
                            weather_postcode=S.get("weather_postcode"),
+                           countdown_title=S.get("countdown_title"),
+                           countdown_date=S.get("countdown_date"),
                            EVENTS={"grant_created": "Freigabecode erzeugt", "grant_revoked": "Freigabecode widerrufen",
                                    "access_ok": "Support-Zugriff gestartet", "access_failed": "Fehlversuch mit Code",
                                    "access_ended": "Support-Zugriff beendet"})
@@ -591,6 +650,24 @@ def _settings_page(code=None):
 @login_required
 def settings():
     return _settings_page()
+
+
+@bp.post("/settings/countdown")
+@login_required
+def save_countdown():
+    title = (request.form.get("countdown_title") or "").strip()[:120]
+    raw_date = (request.form.get("countdown_date") or "").strip()
+    if raw_date:
+        try:
+            date.fromisoformat(raw_date)
+        except ValueError:
+            flash("Bitte ein gültiges Countdown-Datum auswählen.", "error")
+            return redirect(url_for("main.settings"))
+    S.set_("countdown_title", title)
+    S.set_("countdown_date", raw_date)
+    Session.commit()
+    flash("Countdown gespeichert.", "ok")
+    return redirect(url_for("main.settings"))
 
 
 @bp.post("/settings/weather")

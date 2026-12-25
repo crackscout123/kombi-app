@@ -9,6 +9,14 @@
   <button class="btn">Speichern</button>
 </form></div>
 
+<div class="card"><h2>Countdown auf der Startseite</h2>
+<form method="post" action="{{ url_for('main.save_countdown') }}" class="form narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Bezeichnung<input name="countdown_title" maxlength="120" value="{{ countdown_title }}" placeholder="z. B. Nächster Markt"></label>
+  <label>Zieldatum<input type="date" name="countdown_date" value="{{ countdown_date }}"></label>
+  <button class="btn">Countdown speichern</button>
+</form></div>
+
 <div class="card"><h2>Passwort ändern</h2>
 <form method="post" action="{{ url_for('main.change_password') }}" class="form narrow">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

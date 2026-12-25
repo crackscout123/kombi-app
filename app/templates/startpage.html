@@ -25,10 +25,22 @@
 </section>
 
 <section class="start-hero" aria-label="Timer">
-  <div class="greeting" id="greeting">Countdown</div>
-  <div class="start-date" id="start-date">Noch x Monate, x Wochen, x Tage (total Tage)</div>
-  
-  
+  {% if countdown %}
+  <div class="greeting">{{ countdown.title or 'Countdown' }}</div>
+  {% if countdown.expired %}
+  <div class="start-date">Datum erreicht</div>
+  {% else %}
+  <div class="start-date countdown" data-target="{{ countdown.target }}">
+    Noch {{ countdown.months }} Monat{{ 'e' if countdown.months != 1 else '' }},
+    {{ countdown.weeks }} Woche{{ 'n' if countdown.weeks != 1 else '' }},
+    {{ countdown.days }} Tag{{ 'e' if countdown.days != 1 else '' }}
+    ({{ countdown.total_days }} Tage insgesamt)
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="greeting">Countdown</div>
+  <div class="start-date muted">Kein Countdown hinterlegt</div>
+  {% endif %}
 </section>
 
 {% endblock %}

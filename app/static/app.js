@@ -1,4 +1,32 @@
 (function () {
+  var countdown = document.querySelector('.countdown[data-target]');
+  if (countdown) {
+    var updateCountdown = function () {
+      var target = new Date(countdown.dataset.target + 'T00:00:00');
+      var now = new Date();
+      var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      var totalDays = Math.ceil((target - today) / 86400000);
+      if (totalDays < 0) {
+        countdown.textContent = 'Datum erreicht';
+        return;
+      }
+      var months = (target.getFullYear() - today.getFullYear()) * 12 + target.getMonth() - today.getMonth();
+      if (months > 0) {
+        var monthTarget = new Date(today.getFullYear(), today.getMonth() + months, today.getDate());
+        if (monthTarget > target) months -= 1;
+      }
+      var base = new Date(today.getFullYear(), today.getMonth() + months, today.getDate());
+      var remaining = Math.max(0, Math.ceil((target - base) / 86400000));
+      var weeks = Math.floor(remaining / 7);
+      var days = remaining % 7;
+      countdown.textContent = 'Noch ' + months + ' Monat' + (months === 1 ? '' : 'e') + ', ' +
+        weeks + ' Woche' + (weeks === 1 ? '' : 'n') + ', ' +
+        days + ' Tag' + (days === 1 ? '' : 'e') +
+        ' (' + totalDays + ' Tage insgesamt)';
+    };
+    updateCountdown();
+    window.setInterval(updateCountdown, 60000);
+  }
   var greeting = document.getElementById('greeting');
   var startTime = document.getElementById('start-time');
   var startDate = document.getElementById('start-date');
