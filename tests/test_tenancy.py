@@ -149,6 +149,17 @@ def test_dashboard_lists_only_own(app):
     assert "Kontakt-von-bob" in html and "Kontakt-von-alice" not in html
 
 
+def test_contact_detail_renders_full_activity_lists(app):
+    c = login(app, "bob")
+    _, _, cid = ids(app, "bob")
+    html = c.get(f"/contacts/{cid}").get_data(as_text=True)
+    assert "Kontakt-von-bob" in html
+    assert "Geschlossene Leihgaben" in html
+    assert "Alle Leihgaben" in html
+    assert "Alle Cashflow-Eintr\u00e4ge" in html
+    assert "Alle Gewinnspielteilnahmen" in html
+
+
 def test_dashboard_shows_only_own_cashflow_totals_for_today(app):
     with app.app_context():
         alice = Session.scalar(select(User).where(User.username == "alice"))

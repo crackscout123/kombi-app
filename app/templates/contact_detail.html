@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block title %}{{ c.display }} – Statistik{% endblock %}
+{% extends "base.html" %}{% block title %}{{ c.display }}{% endblock %}
 {% macro flow(title, f) %}
 <div class="tablewrap"><table><thead><tr><th colspan="2">{{ title }}</th></tr></thead><tbody>
 <tr><td>Summe</td><td class="num"><strong>{{ f.total|eur }}</strong></td></tr>
@@ -11,7 +11,52 @@
 {% endmacro %}
 {% macro days(v) %}{% if v is none %}–{% else %}{{ ('%.1f'|format(v))|replace('.', ',') }} Tage{% endif %}{% endmacro %}
 {% block content %}
-<div class="row between"><h1>{{ c.display }} – Statistik</h1><a class="btn ghost" href="{{ url_for('main.contacts') }}">Zurück</a></div>
+<div class="row between"><h1>{{ c.display }}</h1><div class="row"><a class="btn ghost" href="{{ url_for('main.entry_new', kontakt=c.id) }}">Neue Leihe</a><a class="btn ghost" href="{{ url_for('main.contact_edit', cid=c.id) }}">Bearbeiten</a><a class="btn ghost" href="{{ url_for('main.contacts') }}">Zurück</a></div></div>
+
+<h2>Aktivitäten</h2>
+<h3>Geschlossene Leihgaben</h3>
+{% set closed_loans = all_loans|selectattr('closed')|list %}
+{% if closed_loans %}
+<div class="tablewrap"><table><thead><tr><th>Datum</th><th>Richtung</th><th class="num">Betrag</th><th>Geschlossen am</th><th class="num">Dauer</th></tr></thead><tbody>
+{% for x in closed_loans %}
+<tr><td><a href="{{ url_for('main.entry_detail', eid=x.id) }}">{{ x.loan_date|ddate }}</a>{% if x.title %}<br><small class="muted">{{ x.title }}</small>{% endif %}</td>
+<td>{{ 'Verliehen' if x.direction == 'give' else 'Geliehen' }}</td><td class="num">{{ x.principal|eur }}</td>
+<td>{{ x.closed_on|ddate }}</td><td class="num">{{ x.days }} Tage</td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<div class="empty">Keine geschlossenen Leihgaben.</div>{% endif %}
+
+<h3>Alle Leihgaben</h3>
+{% if all_loans %}
+<div class="tablewrap"><table><thead><tr><th>Datum</th><th>Richtung</th><th class="num">Betrag</th><th>Status</th><th class="num">Dauer</th></tr></thead><tbody>
+{% for x in all_loans %}
+<tr><td><a href="{{ url_for('main.entry_detail', eid=x.id) }}">{{ x.loan_date|ddate }}</a>{% if x.title %}<br><small class="muted">{{ x.title }}</small>{% endif %}</td>
+<td>{{ 'Verliehen' if x.direction == 'give' else 'Geliehen' }}</td><td class="num">{{ x.principal|eur }}</td>
+<td>{% if x.closed %}Geschlossen am {{ x.closed_on|ddate }}{% else %}<strong>Offen</strong> ({{ x.saldo|eur }}){% endif %}</td>
+<td class="num">{{ x.days }} Tage</td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<div class="empty">Keine Leihgaben vorhanden.</div>{% endif %}
+
+<h3>Alle Cashflow-Einträge</h3>
+{% if cash_entries %}
+<div class="tablewrap"><table><thead><tr><th>Datum</th><th>Art</th><th>Hinweis</th><th class="num">Menge</th><th class="num">Betrag</th><th></th></tr></thead><tbody>
+{% for x in cash_entries %}
+<tr><td>{{ x.occurred_on|ddate }}</td><td>{{ 'Einnahme' if x.direction == 'in' else 'Ausgabe' }}</td>
+<td>{{ x.note or '–' }}</td><td class="num">{{ (x.pieces|quantity ~ ' g') if x.pieces is not none else '–' }}</td>
+<td class="num"><strong class="{{ 'pos' if x.direction == 'in' else 'neg' }}">{{ '+' if x.direction == 'in' else '−' }}{{ x.amount_cents|eur }}</strong></td>
+<td>{% set src = from_payment.get(x.id) %}{% if src %}<a class="btn small ghost" href="{{ url_for('main.entry_detail', eid=src) }}">Zur Leihe</a>{% else %}<a class="btn small ghost" href="{{ url_for('v2.cash_edit', eid=x.id) }}">Bearbeiten</a>{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<div class="empty">Keine Cashflow-Einträge vorhanden.</div>{% endif %}
+
+<h3>Alle Gewinnspielteilnahmen</h3>
+{% if all_raffles.participated %}
+<div class="tablewrap"><table><thead><tr><th>Gewinnspiel</th><th>Datum</th><th class="num">Lose</th><th>Ergebnis</th></tr></thead><tbody>
+{% for x in all_raffles.rows %}
+<tr><td><a href="{{ url_for('raffle.detail', rid=x.raffle_id) }}">{{ x.name }}</a></td><td>{{ x.on|ddate }}</td><td class="num">{{ x.tickets }}</td>
+<td>{% if x.result == 'won' %}<strong class="pos">Gewonnen</strong>{% if x.prizes %}<br><small class="muted">{{ x.prizes|join(', ') }}</small>{% endif %}{% elif x.result == 'lost' %}Verloren{% else %}Offen{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<div class="empty">Keine Gewinnspielteilnahmen vorhanden.</div>{% endif %}
+
+<h2>Statistik</h2>
 <form method="get" class="row">
 <label>Zeitraum <select name="zeitraum">{% for k, v in ZEITRAEUME.items() %}<option value="{{ k }}"{{ ' selected' if k == zeit }}>{{ v }}</option>{% endfor %}</select></label>
 <label>Auswertung je <select name="gran">{% for k, v in GRANS.items() %}<option value="{{ k }}"{{ ' selected' if k == gran }}>{{ v }}</option>{% endfor %}</select></label>
