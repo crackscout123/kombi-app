@@ -41,6 +41,13 @@ th{font-size:.82rem;color:var(--muted);text-transform:uppercase}.num{text-align:
 .filters{display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-end;margin-bottom:1rem}.filters label{margin:0}
 .empty{padding:1.5rem;text-align:center;color:var(--muted);background:var(--card);border:1px dashed var(--input-line);border-radius:10px;margin-bottom:1rem}
 .preview{padding:.75rem 1rem;background:color-mix(in srgb,var(--accent) 20%,#0f1115);color:#e5e7eb;border-radius:8px;margin-bottom:1rem;min-height:2.6rem}
+.accordion{margin-bottom:1rem}
+.accordion summary{display:flex;align-items:center;justify-content:space-between;min-height:3rem;padding:.75rem 1rem;background:var(--card);border:1px solid var(--line);border-radius:10px;font-weight:700;cursor:pointer;list-style:none}
+.accordion summary::-webkit-details-marker{display:none}
+.accordion summary::after{content:'+';margin-left:auto;font-size:1.35rem;line-height:1}
+.accordion[open] summary::after{content:'−'}
+.accordion[open] summary{margin-bottom:.5rem}
+.accordion>.tablewrap{margin-bottom:0}
 .subnav{display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1rem}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:0}dt{color:var(--muted)}dd{margin:0}
 .code{font-size:1.6rem;letter-spacing:.2em}

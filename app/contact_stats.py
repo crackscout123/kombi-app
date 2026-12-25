@@ -123,9 +123,14 @@ def contact_summary(cash, rows, repayment_ids: Set[int], today: date, kind: str 
     """Alles fuer einen Kontakt. cash: CashEntry-Liste, rows: [(Entry, Result)] des Kontakts."""
     ls = loan_stats(rows, today)
     inc = flow_stats(cash, "in", kind, today, start, end)
+    repaid_entries = [e for e in cash if e.direction == "in" and e.id in repayment_ids
+                      and (start is None or e.occurred_on >= start)
+                      and (end is None or e.occurred_on < end)]
+    repaid_loans = sum(e.amount_cents for e in repaid_entries)
     sales = sales_count([e for e in cash if (start is None or e.occurred_on >= start) and (end is None or e.occurred_on < end)],
                         repayment_ids)
     return {"income": inc, "expense": flow_stats(cash, "out", kind, today, start, end),
+            "repaid_loans": repaid_loans, "income_adjusted": inc["total"] - repaid_loans,
             "sales": sales, "loans": ls, "ratio": loan_income_ratio(ls["take"]["count"], inc["count"]),
             "total_income": inc["total"], "total_lent": ls["give"]["principal"],
             "fee_earned": ls["give"]["fee_earned"], "fee_accrued": ls["give"]["fee_accrued"],

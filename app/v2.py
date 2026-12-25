@@ -247,7 +247,16 @@ def cashflow_stats(uid, z, top):
     today = today_berlin()
     s, e, ps, pe = _range(z, today)
     rows = _fetch(uid, s, e)
-    cur, prev = _sums(rows), _sums(_fetch(uid, ps, pe))
+    prev_rows = _fetch(uid, ps, pe)
+    cur, prev = _sums(rows), _sums(prev_rows)
+    repaid_ids = set(paycash.source_map([r.id for r in rows]))
+    cur["repaid_loans"] = sum(r.amount_cents for r in rows if r.id in repaid_ids)
+    cur["in_adjusted"] = cur["in"] - cur["repaid_loans"]
+    prev_ids = [r.id for r in prev_rows]
+    prev_repaid_ids = set(paycash.source_map(prev_ids))
+    prev_repaid = sum(r.amount_cents for r in prev_rows if r.id in prev_repaid_ids)
+    prev["repaid_loans"] = prev_repaid
+    prev["in_adjusted"] = prev["in"] - prev_repaid
     elapsed, total = (min(today, e) - s).days + 1, (e - s).days + 1
     forecast = None
     if total > 1 and 0 < elapsed < total:

@@ -11,7 +11,10 @@
 <p class="muted">{{ s|ddate }}{% if s != e %} – {{ e|ddate }}{% endif %}</p>
 
 <div class="grid2">
-  <div class="card stat"><small class="muted">Einnahmen</small><h2 class="pos">{{ cur['in']|eur }}</h2><small class="muted">Vorperiode {{ prev['in']|eur }}</small></div>
+  <div class="card stat"><small class="muted">Einnahmen</small><h2 class="pos">{{ cur['in']|eur }}</h2>
+    <small class="muted">Zurückgezahlte Leihen {{ cur['repaid_loans']|eur }}</small>
+    <small class="muted">Cashflow Einnahmen (bereinigt) <strong class="pos">{{ cur['in_adjusted']|eur }}</strong></small>
+    <small class="muted">Vorperiode {{ prev['in']|eur }}</small></div>
   <div class="card stat"><small class="muted">Ausgaben</small><h2 class="neg">{{ cur['out']|eur }}</h2><small class="muted">Vorperiode {{ prev['out']|eur }}</small></div>
   <div class="card stat"><small class="muted">Gewinn / Saldo</small><h2 class="{{ 'pos' if cur['net'] > 0 else ('neg' if cur['net'] < 0 else '') }}">{{ cur['net']|eur }}</h2><small class="muted">Vorperiode {{ prev['net']|eur }}</small></div>
   <div class="card stat"><small class="muted">Ø pro Tag (letzte 30 Tage)</small>
