@@ -72,3 +72,14 @@ def test_ratio_and_summary():
     s = cs.contact_summary(es, rows, set(), T)
     assert s["total_income"] == 700 and s["total_lent"] == 900 and s["loans_total"] == 2
     assert s["sales"] == 1 and s["fee_earned"] == 0 and s["fee_accrued"] == 50
+
+
+def test_summary_subtracts_repayments_from_cashflow_income():
+    es = [
+        cash(1, date(2026, 12, 1), 410),
+        cash(2, date(2026, 12, 2), 60),
+    ]
+    s = cs.contact_summary(es, [], {2}, T)
+    assert s["repaid_loans"] == 60
+    assert s["income"]["total"] == 470
+    assert s["income_adjusted"] == 410
