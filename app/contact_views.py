@@ -88,16 +88,22 @@ def detail(cid):
     zeit = request.args.get("zeitraum") if request.args.get("zeitraum") in ZEITRAEUME else "all"
     start, end = resolve_range(zeit, today)
     entries = Session.scalars(select(Entry).where(Entry.user_id == g.user.id, Entry.contact_id == c.id)).all()
+    all_rows = [(e, svc.evaluate(e, today)) for e in entries]
     rows = [(e, svc.evaluate(e, today)) for e in entries
             if (start is None or e.loan_date >= start) and (end is None or e.loan_date < end)]
     cash = Session.scalars(select(CashEntry).where(CashEntry.user_id == g.user.id, CashEntry.contact_id == c.id)).all()
+    cash_entries = sorted(cash, key=lambda x: (x.occurred_on, x.id), reverse=True)
     repayment_ids = set(paycash.source_map([x.id for x in cash]))
+    raffle_records = _raffle_records_by_contact([c]).get(c.id, [])
     summary = cs.contact_summary(cash, rows, repayment_ids, today, gran, start, end)
     return render_template("contact_detail.html", c=c, s=summary, gran=gran, zeit=zeit, GRANS=GRANS,
                            ZEITRAEUME=ZEITRAEUME, start=start, end=end,
                            loans=cl.loan_list(rows, today), series=cl.series(cash, rows, gran, today, start, end),
+                           all_loans=cl.loan_list(all_rows, today),
+                           cash_entries=cash_entries, from_payment=paycash.source_map([x.id for x in cash]),
                            stock=ce.stock_stats(_stock_records(cash, [e for e, _ in rows]), start, end),
-                           raffles=ce.raffle_stats(_raffle_records_by_contact([c]).get(c.id, []), start, end))
+                           raffles=ce.raffle_stats(raffle_records, start, end),
+                           all_raffles=ce.raffle_stats(raffle_records, None, None))
 
 
 @bp.get("/contacts/stats")

@@ -5,12 +5,12 @@
 <div class="tablewrap"><table><thead><tr><th>Name</th><th>Beziehung</th><th class="num">Gesamtsaldo</th><th></th></tr></thead><tbody>
 {% for c, bal in items %}
 {% set st, gr, lim = kombi_state(c) %}
-<tr><td><a class="kb-{{ st }}" href="{{ url_for('main.dashboard', kontakt=c.id) }}">{{ c.display }}</a>
+<tr><td><a class="kb-{{ st }}" href="{{ url_for('cstats.detail', cid=c.id) }}">{{ c.display }}</a>
 {% if lim %}<br><small class="muted">{{ gr|eur }} / {{ lim|eur }} Kombi offen</small>{% endif %}
 {% if lock_info(c) %}<br><small class="muted">🔒 {{ lock_info(c) }}</small>{% endif %}</td><td>{{ RELATIONS[c.relation] }}</td>
 <td class="num"><strong class="{{ 'pos' if bal > 0 else ('neg' if bal < 0 else '') }}">{{ bal|eur }}</strong>
 <br><small class="muted">{{ 'schuldet dir' if bal > 0 else ('du schuldest' if bal < 0 else 'ausgeglichen') }}</small></td>
-<td class="row"><a class="btn small ghost" href="{{ url_for('cstats.detail', cid=c.id) }}">Statistik</a>
+<td class="row"><a class="btn small ghost" href="{{ url_for('cstats.detail', cid=c.id) }}">Kontaktseite</a>
 <a class="btn small ghost" href="{{ url_for('main.entry_new', kontakt=c.id) }}">Neue Leihe</a>
 <a class="btn small ghost" href="{{ url_for('v2.contact_lock', cid=c.id) }}">Sperre</a>
 <a class="btn small ghost" href="{{ url_for('main.contact_edit', cid=c.id) }}">Bearbeiten</a>
